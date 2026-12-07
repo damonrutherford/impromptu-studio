@@ -30,7 +30,6 @@
     <h2 id="area-title"></h2>
     <div id="vr-buttons" class="vr-buttons hidden">
       <button class="primary hidden" id="vr-enter" title="Practise on a 3D stage in your headset">🥽 Enter VR</button>
-      <button class="secondary" id="vr-preview" title="See the VR stage on this screen">3D preview</button>
     </div>
     <nav class="area-tabs" id="area-tabs" aria-label="Sections">
       <button data-area-tab="play">Play</button>
@@ -339,8 +338,11 @@
       </div>
       <div class="controls"><a id="usage-dashboard" target="_blank" rel="noopener noreferrer">Open your provider's usage dashboard ↗</a><button class="secondary" id="usage-reset">Reset usage counter</button></div>
     </div>
+    <div class="setting-group"><h3>Audience view</h3>
+      <label class="setting-check"><input id="auto-stage" type="checkbox"><span>Open the full-screen audience view when a round starts<br><span class="muted tiny">Shows your audience, the question, clock and timing light together. Press <b>Show full page</b> or Esc to see the whole page; the <b>👥 Audience view</b> button brings it back.</span></span></label>
+    </div>
     <div class="setting-group"><h3>VR compatibility</h3>
-      <p class="muted tiny">On a VR headset (for example Meta Quest Browser), open any Play screen and press <b>🥽 Enter VR</b>. You stand on a stage facing a 3D audience, with the topic, clock and timing light in front of you. <b>Trigger</b> does the main action (Start, Finish, Next round) and <b>grip</b> does the second one (New question, Stop). Hand-tracking pinch works as the trigger. On a computer, <b>3D preview</b> shows the same stage. VR needs the app to be served over HTTPS (or localhost).</p>
+      <p class="muted tiny">On a VR headset (for example Meta Quest Browser), open any Play screen and press <b>🥽 Enter VR</b>. You stand on a stage facing a 3D audience, with the topic, clock and timing light in front of you. <b>Trigger</b> does the main action (Start, Finish, Next round) and <b>grip</b> does the second one (New question, Stop). Hand-tracking pinch works as the trigger. On computers and phones, practice uses the 2D audience view instead. VR needs the app to be served over HTTPS (or localhost).</p>
       <label class="setting-check"><input id="vr-seated" type="checkbox"><span>I practise seated (lowers the stage view in VR)</span></label>
       <button id="xr-check" class="secondary">Check headset / WebXR</button><div id="xr-status" class="note" role="status"></div>
     </div>
@@ -367,6 +369,7 @@
 <script src="js/audience.js"></script>
 <script src="js/practice.js"></script>
 <script src="js/drills.js"></script>
+<script src="js/stage.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -16,7 +16,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 3000);
   }
 
-  const DEFAULTS = { theme: 'system', audience: '6', selection: 'new', timerDirection: 'down', browserSpeech: true, autoRecord: true, autoSave: true, autoAI: false, liveReactions: true, sound: true, preset: 'auto', aiMonthlyLimit: 0, practiceRounds: 1, drillSettings: {}, rouletteExclude: [], vrSeated: false, audienceType: 'people' };
+  const DEFAULTS = { theme: 'system', audience: '6', selection: 'new', timerDirection: 'down', browserSpeech: true, autoRecord: true, autoSave: true, autoAI: false, liveReactions: true, sound: true, preset: 'auto', aiMonthlyLimit: 0, practiceRounds: 1, drillSettings: {}, rouletteExclude: [], vrSeated: false, autoStage: true, audienceType: 'people' };
   const listeners = [];
   const prefs = {
     values: { ...DEFAULTS },

@@ -1,6 +1,6 @@
 /* WebXR stage (ES module, loaded on demand). A presentation client only: the practice and drill engines keep
    running in the page, and this module mirrors their state (prompt, clock, signals, audience) into a 3D scene.
-   Controllers: trigger = main action, grip = second action. Desktop "3D preview" uses the same scene. */
+   Controllers: trigger = main action, grip = second action. Headsets only: desktop and phones use the 2D audience view (js/stage.js). */
 import * as THREE from './three.module.js';
 
 const COLOURS = { idle: 0x5b6b85, prep: 0x7294b8, neutral: 0x8a9ab5, green: 0x34d27a, amber: 0xf2b13c, red: 0xef5350 };
@@ -9,8 +9,8 @@ const SKIN = [0xcb987a, 0xe5b38f, 0x9d6d52, 0xf0ceb6];
 const SHIRT = [0x5d94c2, 0xb779ae, 0x4c9589, 0xb6a169, 0x6876a8];
 
 let App, renderer, scene, camera, world, panel, panelCtx, panelTex, light, lightLabel, lightLabelCtx, lightLabelTex, overlay;
+let lectern, monitor;
 let avatars = [], audienceKey = '', lastPanelKey = '', lastRead = 0, state = null, mode = null, session = null;
-const look = { yaw: 0, pitch: 0, dragging: false, x: 0, y: 0 };
 const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (id) => document.getElementById(id);
 const visible = (el) => !!el && !el.closest('.hidden') && el.offsetParent !== null;
@@ -99,7 +99,7 @@ function buildScene() {
   for (const x of [-7.5, 7.5]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(24, 8), mat(0x151c2c)); w.position.set(x, 3.5, -1); w.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; world.add(w); }
   const curtain = new THREE.Mesh(new THREE.PlaneGeometry(8, 6), mat(0x5a1f2c)); curtain.position.set(0, 2.6, 2.2); curtain.rotation.y = Math.PI; world.add(curtain);
   // Lectern
-  const lectern = new THREE.Group();
+  lectern = new THREE.Group();
   const post = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.98, 0.4), mat(0x5b4232)); post.position.y = 0.49; lectern.add(post);
   const top = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.04, 0.62), mat(0x7a5a43)); top.position.set(0, 1.02, -0.06); top.rotation.x = 0.62; lectern.add(top);
   lectern.position.set(0, 0, -0.78); world.add(lectern);
@@ -107,7 +107,7 @@ function buildScene() {
   // Prompt panel ("confidence monitor") in front of you, slightly below eye level
   const p = canvasTexture(1280, 800); panelCtx = p.ctx; panelTex = p.tex;
   // Sits on the lectern, tilted up towards you like a confidence monitor: glance down to read, look up to see the audience.
-  const monitor = new THREE.Group(); monitor.position.set(0, 1.14, -0.72); monitor.rotation.x = -0.62; world.add(monitor);
+  monitor = new THREE.Group(); monitor.position.set(0, 1.14, -0.72); monitor.rotation.x = -0.62; world.add(monitor);
   panel = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.55), new THREE.MeshBasicMaterial({ map: panelTex, toneMapped: false }));
   monitor.add(panel);
   const frame = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.59, 0.02), lam(0x0a0f1a)); frame.position.z = -0.012; monitor.add(frame);
@@ -304,12 +304,11 @@ function update(now) {
       lastPanelKey = key; drawPanel(state);
     }
     syncAudience(state.audienceEl, now);
-    if (mode === 'preview') updatePreviewButtons();
   }
   animateAudience(now);
 }
 
-/* ---------- Actions (trigger / grip, or the preview buttons) ---------- */
+/* ---------- Actions (controller trigger / grip) ---------- */
 function doAction(which, source) {
   const a = which === 'primary' ? state?.primary : state?.secondary;
   if (!a) return false;
@@ -319,7 +318,7 @@ function doAction(which, source) {
   return true;
 }
 
-/* ---------- Renderer / loop ---------- */
+/* ---------- Renderer / loop (headsets only) ---------- */
 function ensureRenderer() {
   if (renderer) return;
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -327,26 +326,14 @@ function ensureRenderer() {
   renderer.xr.enabled = true;
   renderer.domElement.id = 'vr-canvas';
   buildScene();
+  // While the headset is in use, the page shows a short notice and a way out.
   overlay = document.createElement('div');
   overlay.id = 'vr-overlay';
-  overlay.innerHTML = '<div class="vr-toolbar"><span class="vr-tip">3D preview · drag to look around · Enter = main action · N = second action · Esc = exit</span>'
-    + '<button class="primary" id="vr-p-primary"></button><button class="secondary" id="vr-p-secondary"></button><button class="secondary" id="vr-p-exit">Exit 3D</button></div>';
+  overlay.innerHTML = '<div class="vr-toolbar"><span class="vr-tip">VR session in progress. Use the controllers: trigger = main action, grip = second action.</span>'
+    + '<button class="secondary" id="vr-p-exit">Exit VR</button></div>';
   overlay.prepend(renderer.domElement);
   document.body.append(overlay);
-  $('vr-p-primary').onclick = () => doAction('primary');
-  $('vr-p-secondary').onclick = () => doAction('secondary');
   $('vr-p-exit').onclick = () => stop();
-  const el = renderer.domElement;
-  el.addEventListener('pointerdown', (e) => { look.dragging = true; look.x = e.clientX; look.y = e.clientY; el.setPointerCapture(e.pointerId); });
-  el.addEventListener('pointermove', (e) => {
-    if (!look.dragging) return;
-    look.yaw += (e.clientX - look.x) * 0.004; look.pitch += (e.clientY - look.y) * 0.004;
-    look.pitch = Math.max(-0.9, Math.min(0.9, look.pitch)); look.yaw = Math.max(-1.4, Math.min(1.4, look.yaw));
-    look.x = e.clientX; look.y = e.clientY;
-  });
-  el.addEventListener('pointerup', () => (look.dragging = false));
-  addEventListener('resize', resize);
-  addEventListener('keydown', onKey);
   // Controllers: trigger (select) and grip (squeeze); hand-tracking pinch also fires select.
   for (let i = 0; i < 2; i++) {
     const c = renderer.xr.getController(i);
@@ -358,21 +345,8 @@ function ensureRenderer() {
     scene.add(c);
   }
 }
-function resize() { if (!renderer || renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }
-function onKey(e) {
-  if (mode !== 'preview') return;
-  if (e.key === 'Escape') { e.preventDefault(); stop(); }
-  else if (e.key === 'Enter') { e.preventDefault(); doAction('primary'); }
-  else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); doAction('secondary'); }
-}
-function updatePreviewButtons() {
-  const p = $('vr-p-primary'), s = $('vr-p-secondary');
-  p.textContent = state.primary ? state.primary.label : '—'; p.disabled = !state.primary;
-  s.textContent = state.secondary ? state.secondary.label : '—'; s.disabled = !state.secondary;
-}
-function frame(time) {
+function frame() {
   update(performance.now());
-  if (mode === 'preview') { camera.rotation.set(-look.pitch, -look.yaw, 0, 'YXZ'); }
   renderer.render(scene, camera);
 }
 function applySeated() {
@@ -381,30 +355,24 @@ function applySeated() {
   world.position.y = (world.userData.baseY || 0) - (seated ? 0.4 : 0);
 }
 
-/** mode: 'preview' (desktop 3D) or 'vr' with an XRSession already requested by the click handler. */
+/** Start an immersive VR session that the click handler has already requested. */
 export async function start(app, newMode, xrSession) {
   App = app;
+  if (newMode !== 'vr' || !xrSession) throw new Error('The 3D stage is only available in a VR headset.');
   ensureRenderer();
-  mode = newMode;
+  mode = 'vr';
   lastPanelKey = ''; lastRead = 0; audienceKey = '';
-  world.userData.baseY = 0;
-  if (mode === 'vr') {
-    session = xrSession;
-    const local = session.enabledFeatures ? !session.enabledFeatures.includes('local-floor') : false;
-    renderer.xr.setReferenceSpaceType(local ? 'local' : 'local-floor');
-    world.userData.baseY = local ? -1.6 : 0; // 'local' starts at head height, so lower the room
-    applySeated();
-    await renderer.xr.setSession(session);
-    session.addEventListener('end', () => { session = null; stop(); });
-    overlay.classList.add('vr-live');
-  } else {
-    applySeated();
-    overlay.classList.remove('vr-live');
-    look.yaw = 0; look.pitch = 0.08;
-    resize();
-  }
-  overlay.classList.add('open');
+  camera.position.set(0, 1.6, 0);
+  session = xrSession;
+  const local = session.enabledFeatures ? !session.enabledFeatures.includes('local-floor') : false;
+  renderer.xr.setReferenceSpaceType(local ? 'local' : 'local-floor');
+  world.userData.baseY = local ? -1.6 : 0; // 'local' starts at head height, so lower the room
+  applySeated();
+  await renderer.xr.setSession(session);
+  session.addEventListener('end', () => { session = null; stop(); });
+  overlay.classList.add('open', 'vr-live');
   document.body.classList.add('vr-open');
+  App.stage?.close();
   renderer.setAnimationLoop(frame);
 }
 
@@ -417,5 +385,5 @@ export function stop() {
   mode = null;
 }
 
-export const isOpen = () => mode !== null;
+export const isOpen = () => mode === 'vr';
 export const debugState = () => ({ mode, presenting: !!renderer?.xr?.isPresenting, avatars: avatars.length, signal: state?.signal, primary: state?.primary?.label || null, secondary: state?.secondary?.label || null, prompt: state?.prompt || '' });

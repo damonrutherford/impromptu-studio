@@ -207,11 +207,9 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--accent);font-weight:7
 .vr-buttons{display:flex;gap:6px}
 #vr-overlay{position:fixed;inset:0;z-index:60;background:#0b1220;display:none}
 #vr-overlay.open{display:block}
-#vr-overlay canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
-#vr-overlay canvas:active{cursor:grabbing}
+#vr-overlay canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
 .vr-toolbar{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px;background:rgba(8,12,22,.82);color:#dfe7f5}
 .vr-tip{flex:1;font-size:13px;color:#9dacc4;min-width:220px}
-#vr-overlay.vr-live .vr-tip::before{content:'In VR: use the controllers. ';color:#74dbb5;font-weight:700}
 body.vr-open{overflow:hidden}
 
 /* v5.1: audience types (original characters drawn with CSS shapes) */
@@ -259,3 +257,42 @@ body.vr-open{overflow:hidden}
 .k-monsters .torso{border-radius:14px 14px 6px 6px}
 .audience-pickers{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 4px}
 @media(prefers-reduced-motion:reduce){.k-robots .antenna::after{animation:none}}
+
+
+/* v5.3: full-screen audience view (desktop and phones), opens when a round starts */
+body.stage-open{overflow:hidden}
+.stage-view{position:fixed;inset:0;z-index:55;display:none;flex-direction:column;gap:10px;padding:max(16px,env(safe-area-inset-top)) 18px max(14px,env(safe-area-inset-bottom));
+  background:radial-gradient(ellipse at 50% 30%,#2a3b57 0,#162236 55%,#0b1220 100%);color:#eef3fb}
+.stage-view.open{display:flex}
+.stage-top{max-width:1000px;width:100%;margin:0 auto;text-align:center}
+.stage-sub{font-size:13px;color:#9dacc4;letter-spacing:.02em}
+.stage-prompt{font-size:clamp(20px,3.2vw,36px);font-weight:780;line-height:1.22;margin:6px 0 4px}
+.stage-extra{font-size:clamp(14px,1.6vw,18px);color:#cfe0ff;white-space:pre-line}
+.stage-extra:empty{display:none}
+.stage-hall{flex:1;min-height:120px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;max-width:1200px;width:100%;margin:0 auto}
+.stage-big{font-size:clamp(42px,8vw,80px);font-weight:850;color:#74dbb5}
+.stage-slot{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.stage-slot .audience{margin:0;flex:0 0 auto;height:118px;padding-top:10px;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.stage-react #react-message,.stage-react #drill-react-message{font-size:clamp(14px,1.7vw,18px);color:#cfe0ff;text-align:center;min-height:24px}
+.stage-timer{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.stage-light{width:34px;height:34px;border-radius:50%;background:#5b6b85;box-shadow:0 0 0 4px rgba(255,255,255,.08);transition:background-color .25s,box-shadow .25s}
+.stage-light.prep{background:#7294b8}.stage-light.neutral{background:#8a9ab5}
+.stage-light.green{background:#34d27a;box-shadow:0 0 22px #34d27a}.stage-light.amber{background:#f2b13c;box-shadow:0 0 22px #f2b13c}.stage-light.red{background:#ef5350;box-shadow:0 0 26px #ef5350}
+.stage-clock{font-size:clamp(38px,6vw,64px);font-weight:820;font-variant-numeric:tabular-nums;line-height:1}
+.stage-label{font-size:15px;color:#cfe0ff}
+.stage-cue{min-height:22px;text-align:center;font-size:clamp(14px,1.6vw,18px);color:#ffe3a3;max-width:900px;margin:0 auto}
+.stage-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;max-width:720px;width:100%;margin:0 auto}
+.stage-actions button{min-height:48px;font-size:16px;padding:10px 22px}
+#stage-exit{background:transparent;color:#cfe0ff;border-color:rgba(255,255,255,.25)}
+#stage-reopen{position:fixed;right:16px;bottom:max(16px,env(safe-area-inset-bottom));z-index:50;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+@media (max-width:640px){
+  .stage-view{gap:8px;padding-left:12px;padding-right:12px}
+  .stage-actions button{flex:1 1 40%;min-height:54px;font-size:17px}
+  #stage-exit{flex-basis:100%;min-height:44px;font-size:15px}
+}
+@media (max-height:520px){
+  .stage-view{gap:4px;padding-top:8px;padding-bottom:8px}
+  .stage-prompt{font-size:18px;margin:2px 0}
+  .stage-clock{font-size:32px}.stage-light{width:24px;height:24px}
+  .stage-actions button{min-height:42px;padding:6px 16px}
+}

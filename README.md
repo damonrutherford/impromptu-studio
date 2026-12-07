@@ -1,5 +1,12 @@
 # Impromptu Studio 5.1
 
+## What's new in 5.3
+
+- **Audience view opens when you press Play.** On computers and phones, starting a round (Impromptu Studio or any drill) switches to a full-screen view: your audience fills the screen, with the question, clock, timing light, live cues and the Finish / Done / Stop buttons. It closes by itself when the round ends, so your results appear as before. In drill sessions it stays open between rounds.
+- **Show full page** (or Esc) returns to the normal page mid-round, for example to read a structure. The **👥 Audience view** button brings the view back.
+- You can turn this off under **⚙ App settings → Audience view**.
+- **3D is now for VR headsets only.** The desktop 3D preview, the 3D stage option in the audience panel and phone look-around have been removed. Enter VR on a headset works as before.
+
 ## What's new in 5.1
 
 - **Audience types.** Choose who is watching: **People**, **Friendly aliens**, **Robots**, **Animals** (penguins, cats and bears), **Monsters** or **Mixed party**. They're meant to make practice lighter and less stressful.
@@ -27,13 +34,13 @@
   - You don't move around (no locomotion), the horizon stays level and the room stays fixed.
   - Reduced-motion settings are respected.
   - **Settings → VR → "I practise seated"** lowers the view for seated practice.
-- **3D preview:** the same stage on a normal computer. Drag to look around; **Enter** does the main action, **N** the second action and **Esc** exits.
+- **Computers and phones:** no 3D. Pressing Play opens the full-screen 2D audience view instead (see 5.3).
 - **How it works:** the practice and drill engines are unchanged. VR is a second presentation layer (`js/vr.js`) that mirrors the Play screen, so every feature, setting and score stays the same in 2D and VR.
 - **Three.js r187** (MIT licence) is included in `js/three.module.js` and `js/three.core.js`. It loads only when you open VR or the 3D preview; on a headset it is fetched in the background as soon as VR is detected.
 
 **To use it on a Quest:** VR needs a **secure (HTTPS) address**. Quest Browser cannot start VR from a plain home-network address like `http://192.168.x.x:8787`. Host the app on HTTPS (see "Going live"), or use a temporary HTTPS tunnel for testing, then open it in Quest Browser. On a computer you can also try it with Meta's *Immersive Web Emulator* browser extension.
 
-**Tested here:** desktop 3D preview, plus full immersive sessions on an **emulated Meta Quest 3** (Meta's IWER emulator). The tests covered entering VR, the trigger and grip actions in Impromptu Studio and Rapid Fire, the audience, the timing light and exiting. It has **not yet been tested on a physical headset**. Before launch, check frame rate (especially Quest 2), text readability, microphone permission prompts in VR, and comfort.
+**Tested here:** full immersive sessions on an **emulated Meta Quest 3** (Meta's IWER emulator). The tests covered entering VR, the trigger and grip actions in Impromptu Studio and Rapid Fire, the audience, the timing light and exiting. It has **not yet been tested on a physical headset**. Before launch, check frame rate (especially Quest 2), text readability, microphone permission prompts in VR, and comfort.
 
 
 ## What's new in 4.2
@@ -156,7 +163,8 @@ Practise impromptu speaking and train quick thinking: timed questions, measured 
 - Live captions restart automatically when Chrome stops listening after a silence.
 
 **Drills tab** (new): five short games built on one shared engine (`js/audience.js      shared virtual audience (Impromptu + drills)
-js/vr.js            WebXR stage + 3D preview (ES module, loads Three.js on demand)
+js/vr.js            WebXR stage for headsets (ES module, loads Three.js on demand)
+js/stage.js         full-screen 2D audience view on computers and phones
 js/three.*.js       Three.js r187 (MIT)
 js/drills-data.js`):
 

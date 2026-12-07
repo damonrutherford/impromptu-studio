@@ -188,7 +188,7 @@
   $('clear').onclick = () => { if (confirm('Delete all Impromptu Studio attempts from this browser? Drill results are kept.')) { history.write(store, history.read(store).filter((x) => x.type && x.type !== 'practice')); renderHistory(); } };
 
   /* Settings */
-  const checks = { 'vr-seated': 'vrSeated', 'browser-speech': 'browserSpeech', 'auto-save': 'autoSave', 'auto-ai': 'autoAI', 'live-reactions': 'liveReactions', sound: 'sound' };
+  const checks = { 'auto-stage': 'autoStage', 'vr-seated': 'vrSeated', 'browser-speech': 'browserSpeech', 'auto-save': 'autoSave', 'auto-ai': 'autoAI', 'live-reactions': 'liveReactions', sound: 'sound' };
   const selects = { audience: 'audience', selection: 'selection', 'timer-direction': 'timerDirection' };
   function effectiveTheme(m) { return m === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : m; }
   function applyPrefs() {
@@ -213,7 +213,7 @@
     if (!navigator.xr) return (el.textContent = 'WebXR is not available in this browser or device. Desktop practice works normally.');
     try {
       const vr = await navigator.xr.isSessionSupported('immersive-vr');
-      el.textContent = vr ? 'Immersive VR is supported here. Open a Play screen and press 🥽 Enter VR.' : 'WebXR is present, but immersive VR is not supported here. You can still use the 3D preview.';
+      el.textContent = vr ? 'Immersive VR is supported here. Open a Play screen and press 🥽 Enter VR.' : 'WebXR is present, but immersive VR is not supported here. Practice uses the normal audience view on this device.';
     } catch (e) { el.textContent = 'Unable to test WebXR: ' + (e.message || e); }
   };
 
@@ -222,8 +222,9 @@
   App.audience.bindPickers();
   App.practice.init();
   App.drillsUI.init();
+  App.stage.init();
   applyPrefs();
-  /* ---------- WebXR: Enter VR / 3D preview (Three.js scene loaded on demand from js/vr.js) ---------- */
+  /* ---------- WebXR: Enter VR (Three.js scene loaded on demand from js/vr.js) ---------- */
   const VR = { mod: null, supported: false, webgl: false };
   try { const c = document.createElement('canvas'); VR.webgl = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { VR.webgl = false; }
   const loadVR = () => (VR.mod ? Promise.resolve(VR.mod) : import(new URL('js/vr.js', location.href).href).then((m) => (VR.mod = m)));
@@ -243,10 +244,6 @@
     catch (e) { return toast('Could not start VR: ' + e.message); }
     Promise.all([req, loadVR()]).then(([session, mod]) => mod.start(App, 'vr', session))
       .catch((e) => toast('Could not start VR: ' + (e?.message || e)));
-  };
-  $('vr-preview').onclick = () => {
-    if (location.protocol === 'file:') return toast('The 3D preview needs the app running through its server (node server.js).');
-    loadVR().then((m) => m.start(App, 'preview')).catch((e) => toast('Could not load the 3D stage: ' + (e?.message || e)));
   };
   detectXR();
 
