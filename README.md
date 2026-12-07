@@ -1,2 +1,266 @@
-# impromptu-studio
-Practise impromptu speaking and quick thinking: timed topics, drills, Roulette, virtual audiences and a WebXR (VR) stage.
+# Impromptu Studio 5.1
+
+## What's new in 5.1
+
+- **Audience types.** Choose who is watching: **People**, **Friendly aliens**, **Robots**, **Animals** (penguins, cats and bears), **Monsters** or **Mixed party**. They're meant to make practice lighter and less stressful.
+  - Every character is an original design made for this app, drawn with simple shapes.
+  - Each type has its own playful reactions, for example "A robot's screen flickers: BUFFERING… Keep going."
+  - The same seat-by-seat line-up appears in the 2D panel, the 3D preview and VR.
+  - Pick a type from the **Audience** menu next to any audience panel or in Impromptu Studio → Settings. The choice applies everywhere.
+- **The VR prompt panel now sits on the lectern** as a tilted confidence monitor: glance down to read it, look up to see your audience. Before, it floated at eye level and hid the audience. The timing light stands beside it.
+- The 3D stage still appears only in VR and the 3D preview; the normal Play screens are unchanged.
+
+
+## What's new in 5.0: WebXR (VR) mode
+
+- **🥽 Enter VR** appears on every Play screen (Impromptu Studio, all five drills and Roulette) when the browser supports immersive VR, for example Meta Quest Browser.
+- **What you see in the headset:**
+  - You stand on a stage behind a lectern, facing a 3D audience.
+  - The audience matches your 2D audience setting and reacts live: listeners drift when you pause for a long time and nod when you keep going.
+  - A **panel** in front of you shows the topic or prompt, the round, the clock, the timing label and your first-word cue.
+  - A **timing light** beside it shows Ready, Think, Speak, Green, Amber and Red.
+- **Controllers:**
+  - **Trigger** does the main action: Start, Finish, Next round, Done speaking, Play again or Spin.
+  - **Grip** does the second action: New question, Stop or End session.
+  - The panel always shows what each button will do. Hand-tracking pinch works as the trigger.
+- **Comfort:**
+  - You don't move around (no locomotion), the horizon stays level and the room stays fixed.
+  - Reduced-motion settings are respected.
+  - **Settings → VR → "I practise seated"** lowers the view for seated practice.
+- **3D preview:** the same stage on a normal computer. Drag to look around; **Enter** does the main action, **N** the second action and **Esc** exits.
+- **How it works:** the practice and drill engines are unchanged. VR is a second presentation layer (`js/vr.js`) that mirrors the Play screen, so every feature, setting and score stays the same in 2D and VR.
+- **Three.js r187** (MIT licence) is included in `js/three.module.js` and `js/three.core.js`. It loads only when you open VR or the 3D preview; on a headset it is fetched in the background as soon as VR is detected.
+
+**To use it on a Quest:** VR needs a **secure (HTTPS) address**. Quest Browser cannot start VR from a plain home-network address like `http://192.168.x.x:8787`. Host the app on HTTPS (see "Going live"), or use a temporary HTTPS tunnel for testing, then open it in Quest Browser. On a computer you can also try it with Meta's *Immersive Web Emulator* browser extension.
+
+**Tested here:** desktop 3D preview, plus full immersive sessions on an **emulated Meta Quest 3** (Meta's IWER emulator). The tests covered entering VR, the trigger and grip actions in Impromptu Studio and Rapid Fire, the audience, the timing light and exiting. It has **not yet been tested on a physical headset**. Before launch, check frame rate (especially Quest 2), text readability, microphone permission prompts in VR, and comfort.
+
+
+## What's new in 4.2
+
+Every drill's **Play** screen (and Roulette's) now matches Impromptu Studio:
+
+- **Set up your session:** the settings you change often, chosen for each drill, plus Rounds. Your choices are saved for next time. Rarely-changed options stay in the Settings tab.
+
+  | Activity | Set up your session | Settings tab |
+  |---|---|---|
+  | Rapid Fire | questions per round, seconds per question, difficulty, rounds | gap between questions, default rounds |
+  | No-Hesitation Minute | speaking time, buzz threshold, difficulty, rounds | filler buzzer, get-ready time, default rounds |
+  | Three-Word Story | words per story, speaking time, thinking time, rounds | default rounds |
+  | Bridge It | speaking time, thinking time, rounds | default rounds |
+  | Flip Side | speaking time per side, thinking time, rounds | default rounds |
+  | Roulette | mode, Impromptu round length and thinking time, rounds | default mode, default rounds, spin animation |
+
+- **Virtual audience:** the same audience as Impromptu Studio (shared code). It reacts live to your pauses and flow, and has an audience size picker that stays in step with Impromptu's setting.
+- **Response structures & examples:** structures that suit each drill, each with a note on when to use it, steps, a labelled example and a list of useful phrases.
+  - **New structures:** Quick-start opener (Rapid Fire), Keep-going chain (No-Hesitation), Word-chain story (Three-Word Story), Answer → Bridge → Message (Bridge It), and Claim · Reason · Example, then switch (Flip Side).
+  - During Roulette, the panel switches to the structures for whichever drill you're playing.
+- **The same countdown details:**
+  - The clock follows your count up or count down setting.
+  - The bar goes from neutral to green at halfway, then amber, then red.
+  - A label reads, for example, "Speaking · green 00:10 · amber 00:15 · red 00:20", and shows "Thinking time · 5s left" and "Next question in 2s" between stages.
+  - A cue shows "First words after 1.2s — quick start!". The Impromptu round in Roulette uses its own green, amber and red times.
+
+
+## What's new in 4.1
+
+- **Impromptu round on the Roulette wheel:** you get one topic from the Impromptu Studio library (built-in questions, theme decks and your own, minus any you have hidden), a little thinking time, then you speak to green, amber and red signals.
+  - **✓ Done speaking** ends the round early. Otherwise it stops at red.
+  - Scored on how fast you start, how few long pauses you make, and whether you reached green.
+  - Set its length (Quick 0:30–1:00 or Standard 1:00–2:00) and thinking time in **Roulette → Settings**.
+  - Take it off the wheel in **Roulette → Library**.
+  - Its rounds appear in both Roulette's and Impromptu Studio's Progress.
+
+
+## What's new in 4.0
+
+**Home page:** the app opens on a page of cards: Impromptu Studio, the five drills (Rapid Fire, No-Hesitation Minute, Three-Word Story, Bridge It, Flip Side) and Roulette. Each card shows your best score and when you last played. ⌂ Home and the brand name always bring you back. The browser's Back button works, and each screen has its own address (for example `#/rapidFire/library`).
+
+**Every activity has the same four tabs:**
+- **Play:** choose the number of **rounds** (1, 2, 3, 5 or 10) and start.
+  - Drills move on automatically after a 5-second countdown (you can start the next round straight away or end the session). At the end you see your average, best round, and a round-by-round table.
+  - In Impromptu Studio, a **Next round** button takes you to a fresh question. *Try again* redoes the current round, and a session summary appears after the last round.
+- **Library:** browse every prompt the activity uses, **add your own**, and **hide** any you don't want. Hidden items are never chosen.
+  - Bridge It has two collections: key messages and questions. Three-Word Story's library is its word list.
+  - Impromptu questions you add go into a "My questions" category.
+- **Progress:** stats and history for that activity only. Rounds are grouped by session, and you can delete a session or clear that activity's history.
+- **Settings:** options you will rarely change, such as questions per round, seconds per question, gap, difficulty, buzzer threshold, words per story, speaking and thinking time, and the default number of rounds. Each drill has its own "restore defaults".
+
+**Roulette:**
+- **Roulette session:** pick a number of rounds; each round spins to a random drill (never the same one twice in a row), then you play one round of it. It ends with a mixed scorecard.
+- **Spin once:** land on one drill, then play it with that drill's usual number of rounds.
+- The Library tab chooses which drills are on the wheel. Settings holds the default mode, the default rounds, and an option to turn the spin animation off.
+- Roulette rounds also count in each drill's own Progress, marked "via Roulette".
+
+**App settings (⚙):** theme, sound, live captions, AI status, your own key, AI usage and VR check. The Impromptu-specific settings (audience, question selection, clock direction, auto-save, automatic AI coaching, topic decks) moved to **Impromptu Studio → Settings**.
+
+Your existing history and settings carry over.
+
+
+## What's new in 3.3
+
+- **Six response structures** in the *Choose a structure* dropdown: PREP, Past · Present · Future, STAR, Problem · Solution · Benefit, Both sides · Verdict and Rule of three. Story is still there too.
+- For each structure you get:
+  - A note on when to use it.
+  - Step-by-step hints.
+  - An example answer labelled section by section (under *Reveal an example response*).
+- AI-generated examples and better versions now follow the chosen structure, and AI examples label each section, for example "SITUATION:".
+- Nothing else has changed. Updating works as described below.
+
+
+## Updating from an earlier version
+
+1. Stop the running server: press **Ctrl+C** in its window.
+2. Unzip the new version (into a fresh folder is safest).
+3. Start it again with `node server.js` and refresh the browser.
+
+From 3.2 on, the server finds new files without a restart. If part of the app fails to load, a red banner explains what to do instead of showing a half-working page. If you try to start a second copy while one is already running, the server now says so.
+
+## What's new in 3.2
+
+- **Topics from a theme (AI):** on the Practice screen, type a theme (for example "job interviews"), choose a level, and press **Generate 8 topics**.
+  - The topics become their own deck under *Topic category*, called "Theme: …", and also appear in the Question library.
+  - Decks are saved in this browser. Delete them in **Settings → Your topic decks**.
+  - The server cleans up what comes back: it removes duplicates and invalid entries, and asks the AI to keep topics suitable for a general adult audience.
+- **Show a better version (AI):** after an attempt with a transcript, press **Show a better version**.
+  - The AI rewrites your answer in your own voice and lists the 3–5 most important changes, each with a reason.
+  - Your original and the new version are compared word by word: **green** words were added and ~~red~~ words were removed, with a figure for how much of your own wording was kept.
+  - Tick *Show clean version* to read the rewrite on its own.
+  - Text in [square brackets] marks a suggested example that you should replace with a real one of your own.
+- **Use my own AI account:** in **Settings → AI features**, users can add their own OpenAI API key, so AI features run on, and are billed to, their own account.
+  - The app checks the key with the provider before saving it.
+  - The key is kept in the browser: for the current tab only by default, or on this device if *Remember on this device* is ticked.
+  - The key is sent only to this app's own server with each AI request. The server never stores or logs it.
+  - Personal keys don't count against the server's daily cap; the hourly rate limit still applies.
+  - Set `ALLOW_USER_KEYS=false` to turn this off.
+- **Your AI usage panel:** shows this month's AI requests by feature, text tokens, minutes of audio transcribed, and an **estimated** cost.
+  - You can set a **monthly request limit**; once it's reached, AI buttons stop working until next month.
+  - The panel keeps last month's totals and links to your provider's usage dashboard for actual charges.
+  - The prices used for the estimate are in `js/config.js` (`prices`).
+
+
+Practise impromptu speaking and train quick thinking: timed questions, measured delivery, drills, progress tracking and optional AI coaching.
+
+> **Name:** "Impromptu Studio" is a **placeholder**. The previous name used "Table Topics", a registered trademark of Toastmasters International. Choose a name, have it checked for trademarks, and change it in `js/config.js` (one line) and the `<title>` in `index.html`.
+
+## What's new in 3.0
+
+**Practice flow**
+- One flow: **Start → preparation → speaking → result**. The microphone records and measures automatically during speaking time (turn off with *Record and measure my speech*).
+- **Measured delivery** (estimated from microphone loudness, so no AI or internet is needed): time to first word, pauses of 2 seconds or more, longest pause, and words per minute from the measured speaking span.
+- **Try again** on the same question, with a side-by-side comparison of up to four attempts (best values highlighted).
+- **Timing presets**: *Standard* (green at halfway, amber near the end, red at time) or *Speaking-club impromptu* (green 1:00, amber 1:30, red 2:00, 30-second grace before the session stops). The clock shows overtime as `+00:05`.
+- **Live audience**: listeners drift during long pauses and nod when you keep going (can be turned off).
+- Attempts are **saved automatically** (can be turned off). Each saved entry is updated if you add a transcript or AI coaching later.
+- Filler counting separates **definite** fillers ("um", "uh") from **possible** ones ("like,", "you know,"). Ordinary uses such as "I like apples" or "what kind of day" are no longer counted.
+- Live captions restart automatically when Chrome stops listening after a silence.
+
+**Drills tab** (new): five short games built on one shared engine (`js/audience.js      shared virtual audience (Impromptu + drills)
+js/vr.js            WebXR stage + 3D preview (ES module, loads Three.js on demand)
+js/three.*.js       Three.js r187 (MIT)
+js/drills-data.js`):
+
+| Drill | Trains | How it is scored |
+|---|---|---|
+| Rapid Fire | Speed of starting | 5 questions × 20 s, scored on time to first word |
+| No-Hesitation Minute | Fluency under pressure | 60 s; buzzer every 2 s of silence (and on "um"/"uh" if live captions are on) |
+| Three-Word Story | Creative linking | Checks the three words appear in the transcript |
+| Bridge It | Staying on message | Covers how much of the assigned key message you used |
+| Flip Side | Flexible thinking | Argue for, then against; speed of starting and pauses |
+
+Points are game points for motivation, not a validated assessment. Best scores appear on the Drills and Progress tabs.
+
+**AI coaching** (optional)
+- The text-only "Delivery" score has been removed. The AI now receives the **measured** timing and comments on it as an estimate (`deliveryNotes`), alongside content, structure and clarity scores.
+- *Automatically transcribe and coach after each attempt* is available in Settings (off by default because it sends audio).
+
+**Questions**
+- One source of truth: `data/topics.js`. The old duplicate inside `index.html` and the unused `topics.json` are gone.
+- Every question's difficulty was **re-rated by hand** (76 Beginner, 111 Intermediate, 63 Advanced). The old labels followed a fixed rotation. Please review them.
+
+**Server hardening** (`server.js`)
+- The server chooses the AI models; the browser can no longer pick one.
+- Only known fields reach the AI, each with a length limit. AI replies are checked and clamped before they are returned.
+- Bad JSON now returns 400 instead of 500. Provider error details are logged on the server, not shown to users.
+- Per-IP hourly limit and a daily AI-call cap.
+- Strict security headers (Content Security Policy, no inline scripts) and an allow-list of static files.
+
+**Code structure**: the logic in `timing`, `analysis`, `text`, `history` and `drills-data` doesn't touch the page, so it can be unit-tested and reused for a future VR client.
+
+## Quick start
+
+```bash
+node server.js            # Node.js 20+; no npm install needed
+```
+
+Open `http://127.0.0.1:8787`. You can also open `index.html` directly from disk; practice and drills work, but browsers handle microphone permission more reliably on `localhost`.
+
+### Enable AI features
+
+```bash
+export OPENAI_API_KEY='your-api-key'      # Windows PowerShell: $env:OPENAI_API_KEY = '...'
+node server.js
+```
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `OPENAI_TEXT_MODEL` | `gpt-4.1-mini` | Coaching and examples. **Check your provider's deprecation list before launch.** |
+| `OPENAI_TRANSCRIBE_MODEL` | `gpt-4o-mini-transcribe` | Transcription |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Use for a compatible gateway or for tests |
+| `AI_CALLS_PER_IP_PER_HOUR` | `40` | Rate limit |
+| `AI_CALLS_PER_DAY` | `400` | Daily cap on the server's own key (cost ceiling) |
+| `ALLOW_USER_KEYS` | `true` | Let users add their own API key in Settings |
+| `PORT` / `HOST` | `8787` / `127.0.0.1` | Listening address |
+
+## Tests
+
+```bash
+node --test test/*.test.js
+```
+
+- `test/core.test.js` covers timing, audio analysis, fillers, history migration and drill scoring.
+- `test/server.test.js` runs the server against a fake AI provider. It checks the protections: model fixed on the server, field whitelist, output checks, 400/415 errors, hidden provider errors, rate limit, and blocked paths.
+
+I also checked the app end to end in headless Chrome. A synthetic recording (2.5 s of silence, speech, a 3 s pause, more speech) was measured correctly as 2.5 s to first word, one long pause, and a 3.0 s longest pause.
+
+## Files
+
+```
+index.html          page layout only (no inline scripts)
+css/app.css         styles, light/dark themes
+data/topics.js      the 250 questions
+js/config.js        brand name, version, storage keys, audio settings
+js/timing.js        signal thresholds, presets, clock text            (pure)
+js/analysis.js      pause/first-word analysis + live tracker          (pure)
+js/text.js          words, fillers, WPM, word checks                  (pure)
+js/history.js       versioned history, progress stats per activity     (pure)
+js/libraries.js     per-drill libraries: add your own, hide           (pure)
+js/structures.js    response structures, steps and labelled examples  (pure)
+js/usage.js         AI usage counts and cost estimate                 (pure)
+js/custom-topics.js theme decks saved in the browser                  (pure)
+js/drills-data.js   drills: settings, libraries, rounds, scoring, Roulette order (pure)
+js/ui.js, audio.js, ai.js, practice.js, drills.js, app.js   browser layer
+server.js           static server + AI bridge
+test/               automated tests
+```
+
+Existing history and settings from v2 are migrated automatically the first time you open the app.
+
+**Security note on personal keys:** keeping a key in the browser is convenient but less safe than storing it server-side; anyone with access to the browser profile could read it. For a hosted, paid product, store keys encrypted on the server against the user's account (or use your own key with per-user plan limits), and always serve over HTTPS.
+
+## Going live (not yet built)
+
+These need your accounts and decisions:
+1. **Name and trademark clearance**, then a domain.
+2. **Accounts** (e.g. Supabase, Clerk or Auth0) and a **database** to sync history across devices. `js/history.js` is the only place that touches storage, so swap it for API calls.
+3. **Billing with a free trial**: Stripe Billing, or a merchant-of-record service such as Paddle or Lemon Squeezy to handle GST/VAT/sales tax worldwide. Replace the per-IP limits in `server.js` with per-user plan quotas.
+4. **HTTPS hosting**, privacy policy and terms (NZ Privacy Act 2020, GDPR). Keep the current rule: audio is never stored on the server.
+5. A test set of about 50 transcripts scored by experienced evaluators, to check coaching quality whenever prompts or models change.
+
+## Limitations
+
+- Timing measurements come from loudness, not speech recognition. Background noise, music or a very quiet microphone can distort them. Headsets work best.
+- Live captions depend on the browser, may send audio to the browser maker's service, and often leave out filler sounds.
+- AI coaching sees words and timing estimates only, not voice, face or posture.
+- History is stored in this browser only until accounts are added.
+- There is no VR scene yet. See `VR-ROADMAP.md`.
