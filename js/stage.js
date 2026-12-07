@@ -70,6 +70,7 @@
         <div class="stage-prompt"></div>
         <div class="stage-extra"></div>
       </div>
+      <div class="stage-3d"></div>
       <div class="stage-hall"><div class="stage-big"></div><div class="stage-slot"></div><div class="stage-react"></div></div>
       <div class="stage-timer">
         <span class="stage-light" aria-hidden="true"></span>
@@ -105,6 +106,7 @@
 
   /* Borrow the page's audience (and its reaction line) while the view is open. */
   function borrow(kind) {
+    // The 3D room reads its listeners' reactions from this same element, wherever it sits.
     const ids = kind === 'impromptu' ? ['audience-view', 'react-message'] : ['drill-audience-view', 'drill-react-message'];
     const slots = [el.querySelector('.stage-slot'), el.querySelector('.stage-react')];
     ids.forEach((id, i) => {
@@ -120,7 +122,7 @@
     moved = [];
   }
   function fit() {
-    if (!isOpen()) return;
+    if (!isOpen() || el.classList.contains('is3d')) return;
     const aud = el.querySelector('.stage-slot .audience');
     const slot = el.querySelector('.stage-slot');
     if (!aud || !slot) return;
@@ -143,11 +145,25 @@
     requestAnimationFrame(fit);
     setTimeout(fit, 120);
     try { $('stage-primary').focus({ preventScroll: true }); } catch { /* old browsers */ }
+    mount3D(kind);
+  }
+  /* Use the VR room with a fixed camera when this device can draw 3D; otherwise keep the 2D audience. */
+  const can3D = () => { if (location.protocol === 'file:') return false; try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } };
+  let has3D = null, mod = null;
+  function mount3D(kind) {
+    if (has3D === null) has3D = can3D();
+    if (!has3D || !App.vrModule) return;
+    App.vrModule().then((m) => {
+      mod = m;
+      if (!isOpen() || openFor !== kind) return;
+      if (m.mountFixed(App, el.querySelector('.stage-3d'))) el.classList.add('is3d');
+    }).catch(() => { has3D = false; });
   }
   function close() {
     if (!el || !isOpen()) return;
-    el.classList.remove('open');
+    el.classList.remove('open', 'is3d');
     document.body.classList.remove('stage-open');
+    if (mod) mod.unmountFixed();
     const aud = el.querySelector('.stage-slot .audience'); if (aud) aud.style.zoom = '';
     giveBack();
     openFor = null;
@@ -196,11 +212,13 @@
   function init() {
     build();
     setInterval(tick, 150);
+    // Fetch the 3D room early so the audience view opens straight into it.
+    setTimeout(() => { if (can3D() && App.vrModule) App.vrModule().then((m) => (mod = m)).catch(() => {}); }, 1200);
     addEventListener('hashchange', () => setTimeout(tick, 0));
   }
 
   App.stage = { init, open: () => { const k = activeRound(); if (k) { dismissed = false; open(k); } }, close, isOpen,
     debug: () => ({ open: isOpen(), for: openFor, dismissed, prompt: el?.querySelector('.stage-prompt')?.textContent || '', clock: el?.querySelector('.stage-clock')?.textContent || '',
       primary: current?.primary?.label || null, secondary: current?.secondary?.label || null, signal: el?.dataset.signal || null,
-      audienceInside: !!el?.querySelector('.stage-slot .audience'), zoom: el?.querySelector('.stage-slot .audience')?.style.zoom || '' }) };
+      audienceInside: !!el?.querySelector('.stage-slot .audience'), is3d: !!el?.classList.contains('is3d'), canvas: !!el?.querySelector('.stage-3d canvas'), zoom: el?.querySelector('.stage-slot .audience')?.style.zoom || '' }) };
 })(typeof window !== 'undefined' ? window : globalThis);

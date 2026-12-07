@@ -296,3 +296,12 @@ body.stage-open{overflow:hidden}
   .stage-clock{font-size:32px}.stage-light{width:24px;height:24px}
   .stage-actions button{min-height:42px;padding:6px 16px}
 }
+/* 3D room behind the audience view (same scene as VR, fixed camera) */
+.stage-3d{display:none;position:absolute;inset:0;z-index:0}
+.stage-3d canvas{display:block;width:100%;height:100%}
+.stage-view.is3d .stage-3d{display:block}
+.stage-view.is3d > :not(.stage-3d){position:relative;z-index:1}
+.stage-view.is3d .stage-slot{visibility:hidden}
+.stage-view.is3d .stage-hall{pointer-events:none;justify-content:flex-end}
+.stage-view.is3d .stage-top{background:rgba(10,16,30,.72);border-radius:14px;padding:10px 14px;max-width:900px}
+.stage-view.is3d .stage-timer,.stage-view.is3d .stage-cue:not(:empty),.stage-view.is3d .stage-react > div:not(:empty){background:rgba(10,16,30,.72);border-radius:12px;padding:6px 14px;width:max-content;max-width:100%;margin-left:auto;margin-right:auto}

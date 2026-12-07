@@ -1,5 +1,12 @@
 # Impromptu Studio 5.1
 
+## What's new in 5.4
+
+- **The audience view now uses the VR room.** When a round starts on a computer or phone, the full-screen audience view shows the same 3D stage as the headset: the room, your chosen audience and the timing light with its THINK / SPEAK label. The camera is fixed on the audience, so there is nothing to steer. The question, clock, cues and buttons are shown as clear text over the room.
+- Listeners still react to your pauses and flow, exactly as in VR.
+- On phones held upright the view steps back and widens so the whole front row fits.
+- Devices that cannot draw 3D graphics, or the app opened straight from a file, keep the 2D audience view.
+
 ## What's new in 5.3
 
 - **Audience view opens when you press Play.** On computers and phones, starting a round (Impromptu Studio or any drill) switches to a full-screen view: your audience fills the screen, with the question, clock, timing light, live cues and the Finish / Done / Stop buttons. It closes by itself when the round ends, so your results appear as before. In drill sessions it stays open between rounds.
@@ -34,7 +41,7 @@
   - You don't move around (no locomotion), the horizon stays level and the room stays fixed.
   - Reduced-motion settings are respected.
   - **Settings → VR → "I practise seated"** lowers the view for seated practice.
-- **Computers and phones:** no 3D. Pressing Play opens the full-screen 2D audience view instead (see 5.3).
+- **Computers and phones:** pressing Play opens the full-screen audience view: the same room with a fixed camera (see 5.4).
 - **How it works:** the practice and drill engines are unchanged. VR is a second presentation layer (`js/vr.js`) that mirrors the Play screen, so every feature, setting and score stays the same in 2D and VR.
 - **Three.js r187** (MIT licence) is included in `js/three.module.js` and `js/three.core.js`. It loads only when you open VR or the 3D preview; on a headset it is fetched in the background as soon as VR is detected.
 
@@ -164,7 +171,7 @@ Practise impromptu speaking and train quick thinking: timed questions, measured 
 
 **Drills tab** (new): five short games built on one shared engine (`js/audience.js      shared virtual audience (Impromptu + drills)
 js/vr.js            WebXR stage for headsets (ES module, loads Three.js on demand)
-js/stage.js         full-screen 2D audience view on computers and phones
+js/stage.js         full-screen audience view on computers and phones (VR room with a fixed camera, 2D fallback)
 js/three.*.js       Three.js r187 (MIT)
 js/drills-data.js`):
 

@@ -360,7 +360,9 @@ export async function start(app, newMode, xrSession) {
   App = app;
   if (newMode !== 'vr' || !xrSession) throw new Error('The 3D stage is only available in a VR headset.');
   ensureRenderer();
+  if (mode === 'fixed') unmountFixed();
   mode = 'vr';
+  monitor.visible = true; lectern.visible = true;
   lastPanelKey = ''; lastRead = 0; audienceKey = '';
   camera.position.set(0, 1.6, 0);
   session = xrSession;
@@ -386,4 +388,49 @@ export function stop() {
 }
 
 export const isOpen = () => mode === 'vr';
+
+/* ---------- Fixed view for computers and phones: the same room as VR, camera locked on the audience ---------- */
+let fixedHost = null, fixedRO = null;
+function fixedFrame() { update(performance.now()); renderer.render(scene, camera); }
+function fitFixed() {
+  if (!fixedHost) return;
+  const w = fixedHost.clientWidth || 1, h = fixedHost.clientHeight || 1;
+  camera.aspect = w / h;
+  const portrait = camera.aspect < 1;
+  // The camera stands a step behind the VR spot, so the whole audience and the timing light are in view.
+  // The lectern is left out here because, seen on a flat screen, it hides the middle of the audience.
+  // Tall phone screens step further back and widen the view; short wide screens look a little lower
+  // so the audience sits above the clock and buttons.
+  const short = camera.aspect >= 1.8;
+  camera.fov = portrait ? 100 : 62;
+  lectern.visible = false;
+  camera.position.set(0, portrait ? 1.7 : 1.6, portrait ? 2.0 : 1.0);
+  camera.rotation.set(portrait ? -0.22 : short ? -0.3 : -0.14, 0, 0, 'YXZ');
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+  renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
+}
+/** Show the room inside host (the full-screen audience view). Returns false while a headset session is running. */
+export function mountFixed(app, host) {
+  App = app;
+  ensureRenderer();
+  if (mode === 'vr') return false;
+  mode = 'fixed'; fixedHost = host;
+  host.append(renderer.domElement);
+  renderer.domElement.setAttribute('aria-hidden', 'true');
+  lastPanelKey = ''; lastRead = 0; audienceKey = '';
+  world.userData.baseY = 0; world.position.y = 0;
+  monitor.visible = false; // the question and clock are shown as page text over the room instead
+  fixedRO = new ResizeObserver(fitFixed); fixedRO.observe(host);
+  fitFixed();
+  renderer.setAnimationLoop(fixedFrame);
+  return true;
+}
+export function unmountFixed() {
+  if (mode !== 'fixed') return;
+  renderer.setAnimationLoop(null);
+  if (fixedRO) fixedRO.disconnect();
+  fixedRO = null; fixedHost = null; mode = null;
+  overlay.prepend(renderer.domElement);
+}
 export const debugState = () => ({ mode, presenting: !!renderer?.xr?.isPresenting, avatars: avatars.length, signal: state?.signal, primary: state?.primary?.label || null, secondary: state?.secondary?.label || null, prompt: state?.prompt || '' });
