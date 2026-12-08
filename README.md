@@ -1,5 +1,18 @@
 # Impromptu Studio 5.1
 
+## What's new in 6.0
+
+- **Four audience sizes:**
+  - **Small:** 6 listeners.
+  - **Medium:** the 66-seat hall (5.9's "Large").
+  - **Wide:** a hall about twice as wide and deeper, with ten curved rows of about 150 listeners stretching across the whole screen.
+  - **Surround:** theatre in the round, with about 250 listeners in six rising rings all the way round you. In VR they're behind you when you turn round, with timing lights on both walls. On computers and phones (where you can't turn around) it shows the Wide hall.
+
+  To keep headsets smooth, the nearest 66 listeners are fully modelled and the rest are simpler figures drawn in batches. They still turn, nod and get distracted.
+- **A wider command plinth.** The board is wider, so the settings cells and the big buttons have more room and larger text. The camera finds the best framing for each crowd above it, keeping a natural field of view.
+- **Easier options.** Tap a category on the board to open a pop-up of every option, with the current one ticked; tap one to choose it, or press Cancel or Esc. The small ‹ › arrows on each cell step through the options without opening it. In VR the pop-up appears on the board: point and pull the trigger.
+- **Bigger ⚙ Settings and 👥 Audience buttons,** matching the plinth's big buttons.
+
 ## What's new in 5.9
 
 - **Impromptu's AI topics are in its Library tab**, like the other activities, together with your topic decks. A new deck appears in the library straight away and is selected on the Play screen.

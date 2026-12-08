@@ -42,8 +42,12 @@
   function cellFromSelect(sel, label, enabled) {
     if (!sel || !sel.options.length) return null;
     const opt = sel.options[sel.selectedIndex] || sel.options[0];
-    return { id: sel.id || sel.dataset.setup || label, label, value: opt.text.replace(/\s+audience$/i, '').trim(), enabled: enabled && !sel.disabled,
-      press: () => { sel.selectedIndex = (sel.selectedIndex + 1) % sel.options.length; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); } };
+    const tidy = (t) => t.replace(/\s+audience$/i, '').trim();
+    const choose = (i) => { sel.selectedIndex = i; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); };
+    const n = sel.options.length;
+    return { id: sel.id || sel.dataset.setup || label, label, value: tidy(opt.text), enabled: enabled && !sel.disabled,
+      options: [...sel.options].map((o) => tidy(o.text)), index: sel.selectedIndex, choose,
+      step: (d) => choose((sel.selectedIndex + d + n) % n) };
   }
   const labelOf = (sel) => (sel.closest('label')?.querySelector('.label')?.textContent || sel.getAttribute('aria-label') || '').trim();
   function statusLine(status, label) {
@@ -82,7 +86,7 @@
       ];
       m.primary = m.running ? m.actions[2] : m.actions[1].enabled ? m.actions[1] : m.actions[0];
       m.secondary = m.running ? null : m.actions[0];
-      return m;
+      return withPopup(m);
     }
     // Drills (including Roulette and its Impromptu rounds)
     m.audienceEl = $('drill-audience-view');
@@ -120,22 +124,43 @@
     if (visible($('roulette-modes'))) {
       const btns = [...document.querySelectorAll('#roulette-modes [data-mode]')];
       const on = btns.find((b) => b.getAttribute('aria-checked') === 'true') || btns[0];
-      if (on) m.settings.push({ id: 'roulette-mode', label: 'Mode', value: on.querySelector('b')?.textContent || on.textContent.trim(), enabled: intro,
-        press: () => btns[(btns.indexOf(on) + 1) % btns.length].click() });
+      const name = (b) => b.querySelector('b')?.textContent || b.textContent.trim();
+      if (on) m.settings.push({ id: 'roulette-mode', label: 'Mode', value: name(on), enabled: intro, options: btns.map(name), index: btns.indexOf(on),
+        choose: (i) => btns[i].click(), step: (d) => btns[(btns.indexOf(on) + d + btns.length) % btns.length].click() });
     }
     for (const sel of document.querySelectorAll('#drill-setup-form select')) { const c = cellFromSelect(sel, labelOf(sel), intro); if (c) m.settings.push(c); }
     m.settings = m.settings.slice(0, 4);
     const aud = cellFromSelect($('drill-audience-select'), 'Audience', intro); if (aud) m.settings.push(aud);
-    return m;
+    return withPopup(m);
   }
 
-  /** Press a board region: an action ('a:<id>') or a setting ('s:<id>'). */
+  /* Option pop-up: tapping a category opens its options (shared by every board: flat screen, VR and 2D). */
+  let popupFor = null;
+  function withPopup(m) {
+    const c = popupFor && m.settings.find((x) => x.id === popupFor);
+    if (popupFor && !(c && c.enabled)) popupFor = null; // e.g. you started speaking
+    if (c && c.enabled) m.popup = { id: c.id, label: c.label, options: c.options, index: c.index };
+    return m;
+  }
+  /**
+   * Press a board region: an action 'a:<id>'; a setting 's:<id>' (opens its pop-up), 's:<id>:prev' / 's:<id>:next'
+   * (quick arrows); a pop-up option 'o:<n>' or 'o:cancel'; 'settings'; 'vr'.
+   */
   function press(id) {
     const m = model();
-    if (id.startsWith('a:')) { const a = m.actions.find((x) => 'a:' + x.id === id); if (a?.enabled) a.el.click(); }
-    else if (id === 'settings') { dismissed = true; close(); }
+    if (id.startsWith('a:')) { const a = m.actions.find((x) => 'a:' + x.id === id); if (a?.enabled) { popupFor = null; a.el.click(); } }
+    else if (id === 'settings') { popupFor = null; dismissed = true; close(); }
     else if (id === 'vr') { $('vr-enter')?.click(); }
-    else if (id.startsWith('s:')) { const c = m.settings.find((x) => 's:' + x.id === id); if (c?.enabled) c.press(); }
+    else if (id.startsWith('s:')) {
+      const [cellId, dir] = id.slice(2).split(':');
+      const c = m.settings.find((x) => x.id === cellId);
+      if (c?.enabled) { if (dir === 'prev') c.step(-1); else if (dir === 'next') c.step(1); else popupFor = popupFor === cellId ? null : cellId; }
+    } else if (id === 'o:cancel') popupFor = null;
+    else if (id.startsWith('o:')) {
+      const c = m.popup && m.settings.find((x) => x.id === m.popup.id), i = Number(id.slice(2));
+      if (c && Number.isInteger(i) && i >= 0 && i < c.options.length) c.choose(i);
+      popupFor = null;
+    }
     lastKey = ''; setTimeout(tick, 0);
   }
 
@@ -170,6 +195,9 @@
           <div class="stage-actions"></div>
         </div>
       </div>
+      <div class="stage-popup hidden" id="stage-popup" role="dialog" aria-modal="true" aria-labelledby="stage-popup-title">
+        <div class="popup-card"><h3 id="stage-popup-title"></h3><div class="popup-options"></div><button type="button" class="popup-cancel" data-id="o:cancel">Cancel</button></div>
+      </div>
       <button class="stage-corner" id="stage-exit" type="button" title="Set-up, structures, library, progress and full results (Esc)">⚙ Settings</button>`;
     document.body.append(el);
     reopen = document.createElement('button');
@@ -181,11 +209,12 @@
     $('stage-exit').onclick = () => press('settings');
     $('stage-vr').onclick = () => press('vr');
     el.querySelector('.desk-cells').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) press(b.dataset.id); };
+    $('stage-popup').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) press(b.dataset.id); else if (e.target.id === 'stage-popup') press('o:cancel'); };
     el.querySelector('.stage-actions').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) press(b.dataset.id); };
     reopen.onclick = () => { dismissed = false; const k = playScreen(); if (k) open(k); };
     addEventListener('keydown', (e) => {
       if (!isOpen() || e.target.closest?.('input, textarea, select')) return;
-      if (e.key === 'Escape') { e.preventDefault(); press('settings'); }
+      if (e.key === 'Escape') { e.preventDefault(); press(current?.popup ? 'o:cancel' : 'settings'); }
       else if (e.key === 'Enter' && is3D() && current?.primary?.enabled) { e.preventDefault(); press('a:' + current.primary.id); }
       else if ((e.key === 'n' || e.key === 'N') && current?.secondary?.enabled) { e.preventDefault(); press('a:' + current.secondary.id); }
     });
@@ -263,7 +292,7 @@
   function draw(m) {
     const vrBtn = $('vr-enter');
     const vrKey = vrBtn ? vrBtn.textContent + vrBtn.disabled : '';
-    const key = JSON.stringify([m.title, m.chips, m.buzz, m.prompt, m.extra, m.big, m.clock, m.status, m.cue, m.signal, m.settings.map((c) => [c.label, c.value, c.enabled]), m.actions.map((a) => [a.label, a.enabled]), vrKey]);
+    const key = JSON.stringify([m.title, m.chips, m.buzz, m.prompt, m.extra, m.big, m.clock, m.status, m.cue, m.signal, m.settings.map((c) => [c.label, c.value, c.enabled]), m.actions.map((a) => [a.label, a.enabled]), vrKey, m.popup ? [m.popup.id, m.popup.index] : null]);
     if (key === lastKey) return;
     lastKey = key;
     const q = (c) => el.querySelector(c);
@@ -280,7 +309,18 @@
     q('.stage-cue').textContent = m.cue;
     for (const k of ['g', 'a', 'r']) q('.desk-lights .' + k).classList.toggle('on', m.signal === { g: 'green', a: 'amber', r: 'red' }[k]);
     el.dataset.signal = m.signal;
-    q('.desk-cells').innerHTML = m.settings.map((c) => `<button type="button" data-id="s:${esc(c.id)}"${c.enabled ? '' : ' disabled'}><small>${esc(c.label)}</small><b>${esc(c.value)}</b></button>`).join('');
+    const dis = (c) => (c.enabled ? '' : ' disabled');
+    q('.desk-cells').innerHTML = m.settings.map((c) => `<div class="cell"><button type="button" class="arr" data-id="s:${esc(c.id)}:prev" aria-label="Previous ${esc(c.label)}"${dis(c)}>‹</button>`
+      + `<button type="button" class="cell-main" data-id="s:${esc(c.id)}" aria-haspopup="dialog"${dis(c)}><small>${esc(c.label)}</small><b>${esc(c.value)}</b></button>`
+      + `<button type="button" class="arr" data-id="s:${esc(c.id)}:next" aria-label="Next ${esc(c.label)}"${dis(c)}>›</button></div>`).join('');
+    // Option pop-up
+    const pop = $('stage-popup'), wasOpen = !pop.classList.contains('hidden');
+    pop.classList.toggle('hidden', !m.popup);
+    if (m.popup) {
+      $('stage-popup-title').textContent = 'Choose ' + m.popup.label.toLowerCase();
+      pop.querySelector('.popup-options').innerHTML = m.popup.options.map((o, i) => `<button type="button" data-id="o:${i}" class="${i === m.popup.index ? 'current' : ''}" aria-pressed="${i === m.popup.index}">${i === m.popup.index ? '✓ ' : ''}${esc(o)}</button>`).join('');
+      if (!wasOpen) pop.querySelector('.popup-options .current, .popup-options button')?.focus();
+    }
     q('.stage-actions').innerHTML = m.actions.map((a) => `<button type="button" data-id="a:${esc(a.id)}" style="--bg:${a.bg};--ink:${a.ink}"${a.enabled ? '' : ' disabled'}>${esc(a.label)}</button>`).join('');
     // VR button mirrors the page's Enter VR button (always shown; greyed when this device can't do VR)
     const vb = $('stage-vr');
@@ -318,5 +358,5 @@
     open: () => { const k = playScreen(); if (k) { dismissed = false; open(k); } },
     debug: () => ({ open: isOpen(), for: openFor, dismissed, is3d: is3D(), canvas: !!el?.querySelector('.stage-3d canvas'), audienceInside: !!el?.querySelector('.stage-slot .audience'),
       prompt: current?.prompt || '', clock: current?.clock || '', signal: current?.signal || null, primary: current?.primary?.label || null, secondary: current?.secondary?.label || null,
-      settings: (current?.settings || []).map((c) => c.label + ': ' + c.value + (c.enabled ? '' : ' (locked)')), actions: (current?.actions || []).map((a) => a.label.replace(/^\S+\s+/, '') + (a.enabled ? '' : ' (off)')) }) };
+      settings: (current?.settings || []).map((c) => c.label + ': ' + c.value + (c.enabled ? '' : ' (locked)')), popup: current?.popup ? { label: current.popup.label, options: current.popup.options, index: current.popup.index } : null, actions: (current?.actions || []).map((a) => a.label.replace(/^\S+\s+/, '') + (a.enabled ? '' : ' (off)')) }) };
 })(typeof window !== 'undefined' ? window : globalThis);

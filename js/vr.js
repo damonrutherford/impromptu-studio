@@ -12,7 +12,8 @@ const SKIN = [0xcb987a, 0xe5b38f, 0x9d6d52, 0xf0ceb6];
 const SHIRT = [0x5d94c2, 0xb779ae, 0x4c9589, 0xb6a169, 0x6876a8];
 
 let App, renderer, scene, camera, world, hall, panel, panelCtx, panelTex, overlay;
-let monitor, wallLights = {}, seatSpots = [];
+let monitor, wallLights = { g: [], a: [], r: [] }, seatSpots = [], room = null, roomLayout = '', houseLight = null, crowd = null;
+const DETAIL = 66; // the nearest listeners are fully modelled; the rest of a big crowd is drawn in batches (instancing)
 let avatars = [], audienceKey = '', lastPanelKey = '', lastRead = 0, state = null, mode = null, session = null;
 const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (id) => document.getElementById(id);
@@ -44,66 +45,117 @@ function buildScene() {
   scene.add(new THREE.HemisphereLight(0xfff1dd, 0x1a1420, 2.2));
   const stageSpot = new THREE.SpotLight(0xfff0d0, 30, 12, 0.6, 0.5, 1.2); stageSpot.position.set(0, 4.2, -2.5); stageSpot.target.position.set(0, 0, 0);
   world.add(stageSpot, stageSpot.target);
-  const house = new THREE.PointLight(0xffd9a8, 30, 20, 1.2); house.position.set(0, 3.9, -6); world.add(house);
+  const house = new THREE.PointLight(0xffd9a8, 30, 24, 1.1); house.position.set(0, 3.9, -6); world.add(house);
 
   // The hall. You stand on the stage at the origin (y = 0 is the stage top); the hall floor sits 0.45 m lower.
+  // Its shape depends on the audience size (see buildRoom).
   hall = new THREE.Group(); hall.position.y = -0.45; world.add(hall);
-  const rows = App.audience.HALL_ROWS, backZ = -2.9 - rows.length * 1.1 - 0.4; // seven rows: back wall at about -11
-  const depth = 2.3 - backZ, midZ = (2.3 + backZ) / 2;
-  box(12, 0.1, depth, lam(0x3a2230), 0, -0.05, midZ, hall);   // carpet
-  box(12, 0.1, depth, lam(0x14161d), 0, 4.95, midZ, hall);    // ceiling
-  box(12, 5, 0.2, lam(0x2a3142), 0, 2.5, backZ, hall);        // back wall
-  box(0.2, 5, depth, lam(0x283040), -6, 2.5, midZ, hall);     // side walls
-  box(0.2, 5, depth, lam(0x283040), 6, 2.5, midZ, hall);
-  box(12, 5, 0.2, lam(0x6e1b26), 0, 2.5, 2.2, hall);     // curtain behind you
-  box(7, 0.45, 3.4, lam(0x6b4a2f), 0, 0.225, 0.3, hall); // stage
-  box(7, 0.04, 0.06, lam(0xd8b26a), 0, 0.45, -1.4, hall); // gold stage edge
-
-  // Raked theatre seating: four rows, each a little higher than the one in front
-  const ROWS = rows.map((n, r) => ({ z: -2.9 - r * 1.1, n })); // shared with the 2D audience (App.audience.HALL_ROWS)
-  const seatMat = lam(0x7a2f3a), backMat = lam(0x5d222b), riserMat = lam(0x32202a);
-  const seatGeo = new THREE.BoxGeometry(0.46, 0.08, 0.44), backGeo = new THREE.BoxGeometry(0.46, 0.55, 0.06);
-  seatSpots = [];
-  ROWS.forEach((row, r) => {
-    const rise = r * 0.3;
-    if (rise) box(11.6, rise, 1.1, riserMat, 0, rise / 2, row.z, hall);
-    for (let i = 0; i < row.n; i++) {
-      const x = (i - (row.n - 1) / 2) * 0.8;
-      const seat = new THREE.Mesh(seatGeo, seatMat); seat.position.set(x, rise + 0.45, row.z); hall.add(seat);
-      const back = new THREE.Mesh(backGeo, backMat); back.position.set(x, rise + 0.75, row.z - 0.22); hall.add(back);
-      seatSpots.push({ x, y: rise, z: row.z, r });
-    }
-  });
-  // Listeners fill the front row first, from the centre outwards
-  seatSpots.sort((p, q) => p.r - q.r || Math.abs(p.x) - Math.abs(q.x));
-
-  // Timing lights on the back wall, above the audience, so they never hide anyone
-  box(3.6, 1.1, 0.08, lam(0x161a22), 0, 3.9, backZ + 0.08, hall);
-  ['g', 'a', 'r'].forEach((k, i) => {
-    const m = new THREE.Mesh(new THREE.CircleGeometry(0.4, 40), new THREE.MeshBasicMaterial({ color: LIGHT[k] }));
-    m.position.set((i - 1) * 1.1, 3.9, backZ + 0.13); hall.add(m); wallLights[k] = m;
-  });
-  wallLights.top = new THREE.Vector3(0, 3.9 - 0.45 + 0.55, backZ); // world-space top of the lights, for camera framing
-  setWallLights('idle');
+  houseLight = house;
+  buildRoom('hall');
 
   // The lectern top only (no stand): a wooden slab with the control panel on it, tilted towards you and
   // low enough that you look over it to the audience.
-  const p = canvasTexture(1600, 1000); panelCtx = p.ctx; panelTex = p.tex;
+  const p = canvasTexture(...BOARD.wide); panelCtx = p.ctx; panelTex = p.tex;
   // Its top edge sits about 22° below eye level, under your line of sight to the front row's faces.
   monitor = new THREE.Group(); monitor.position.set(0, 0.98, -0.6); monitor.rotation.x = -0.75; world.add(monitor);
-  box(1.12, 0.74, 0.04, lam(0x4a3220), 0, 0, -0.03, monitor);                 // wooden top
-  box(1.12, 0.02, 0.05, lam(0xd8b26a), 0, -0.37, -0.02, monitor);            // brass lip at the front edge
-  panel = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.625), new THREE.MeshBasicMaterial({ map: panelTex, transparent: true, toneMapped: false }));
+  const PW = 1.3, PH = PW * BOARD.wide[1] / BOARD.wide[0];                 // panel matches the board canvas
+  box(PW + 0.12, PH + 0.11, 0.04, lam(0x4a3220), 0, 0, -0.03, monitor);      // wooden top
+  box(PW + 0.12, 0.02, 0.05, lam(0xd8b26a), 0, -(PH + 0.11) / 2, -0.02, monitor); // brass lip at the front edge
+  panel = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshBasicMaterial({ map: panelTex, transparent: true, toneMapped: false }));
   monitor.add(panel);
   // Handle along the top edge: point at the board and hold grip to pick it up
   const handle = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.42, 4, 12), lam(0xd8b26a));
-  handle.rotation.z = Math.PI / 2; handle.position.set(0, 0.395, 0.01); monitor.add(handle);
-  for (const x of [-0.23, 0.23]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.04, 8), lam(0xd8b26a)); post.position.set(x, 0.38, 0.01); monitor.add(post); }
+  const hy = (PH + 0.11) / 2 + 0.025;
+  handle.rotation.z = Math.PI / 2; handle.position.set(0, hy, 0.01); monitor.add(handle);
+  for (const x of [-0.23, 0.23]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.04, 8), lam(0xd8b26a)); post.position.set(x, hy - 0.015, 0.01); monitor.add(post); }
   applyBoardPose();
 }
 function setWallLights(signal) {
   const on = lightsFor(signal);
-  for (const k of ['g', 'a', 'r']) wallLights[k].material.color.set(LIGHT[k]).multiplyScalar(on[k] ? 1 : 0.07);
+  for (const k of ['g', 'a', 'r']) for (const m of wallLights[k]) m.material.color.set(LIGHT[k]).multiplyScalar(on[k] ? 1 : 0.07);
+}
+
+/* ---------- Rooms: hall (Small/Medium), wide hall (Wide), theatre in the round (Surround, VR) ---------- */
+const dummy = new THREE.Object3D(), dummyChild = new THREE.Object3D(); dummy.add(dummyChild);
+function buildRoom(layout) {
+  if (room) { hall.remove(room); room.traverse((o) => { o.geometry?.dispose?.(); }); }
+  room = new THREE.Group(); hall.add(room); roomLayout = layout;
+  wallLights = { g: [], a: [], r: [] };
+  const L = App.audience.LAYOUTS, riserMat = lam(0x32202a);
+  const spots = []; // { x, y (rise), z, order, face: [x, z] }
+  let width, front, back, ceil, lightY;
+  if (layout === 'surround') {
+    const rings = L.surround.rings, outer = rings[rings.length - 1] + 1.6;
+    width = outer * 2; front = outer; back = -outer; ceil = 5; lightY = 3.6;
+    // Round stage in the middle and a stepped bowl of seating all the way round
+    const stage = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.45, 48), lam(0x6b4a2f)); stage.position.y = 0.225; room.add(stage);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.03, 6, 64), lam(0xd8b26a)); rim.rotation.x = Math.PI / 2; rim.position.y = 0.45; room.add(rim);
+    const prof = [new THREE.Vector2(rings[0] - 0.6, 0)];
+    rings.forEach((r, k) => { prof.push(new THREE.Vector2(r - 0.55, k * 0.3), new THREE.Vector2(r + 0.55, k * 0.3)); if (k < rings.length - 1) prof.push(new THREE.Vector2(r + 0.55, (k + 1) * 0.3)); });
+    prof.push(new THREE.Vector2(rings[rings.length - 1] + 0.55, 0));
+    const bowl = new THREE.Mesh(new THREE.LatheGeometry(prof, 72), riserMat); bowl.material.side = THREE.DoubleSide; room.add(bowl);
+    rings.forEach((r, k) => {
+      const n = App.audience.ringSeats(r), off = k % 2 ? Math.PI / n : 0;
+      for (let i = 0; i < n; i++) {
+        const a = off + (i / n) * Math.PI * 2, x = r * Math.sin(a), z = -r * Math.cos(a);
+        // fill the ring in front of you first, then round the sides to behind you
+        const ang = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+        spots.push({ x, y: k * 0.3, z, order: k * 10 + ang, face: [0, 0] });
+      }
+    });
+  } else {
+    const rows = layout === 'wide' ? L.wide.rows : L.hall.rows, curve = layout === 'wide' ? 0.022 : 0;
+    width = layout === 'wide' ? 22 : 12; front = 2.3; back = -2.9 - rows.length * 1.1 - (layout === 'wide' ? 0.6 : 0.4);
+    ceil = layout === 'wide' ? 6.2 : 5; lightY = layout === 'wide' ? 5.1 : 3.9;
+    box(width, 5, 0.2, lam(0x6e1b26), 0, 2.5, 2.2, room);        // curtain behind you
+    box(7, 0.45, 3.4, lam(0x6b4a2f), 0, 0.225, 0.3, room);       // stage
+    box(7, 0.04, 0.06, lam(0xd8b26a), 0, 0.45, -1.4, room);      // gold stage edge
+    rows.forEach((n, r) => {
+      const rise = r * 0.3, z0 = -2.9 - r * 1.1, spread = (n - 1) * 0.8;
+      if (rise) {
+        // Raised step under each row (curved rows get a few segments)
+        const segs = curve ? 7 : 1, segW = (spread + 1.8) / segs;
+        for (let sgi = 0; sgi < segs; sgi++) { const sx = -(spread + 1.8) / 2 + segW * (sgi + 0.5); box(segW + 0.02, rise, 1.1, riserMat, sx, rise / 2, z0 + curve * sx * sx, room); }
+      }
+      for (let i = 0; i < n; i++) {
+        const x = (i - (n - 1) / 2) * 0.8;
+        spots.push({ x, y: rise, z: z0 + curve * x * x, order: r * 100 + Math.abs(x), face: [0, 0.4] });
+      }
+    });
+  }
+  const mid = (front + back) / 2, depth = front - back;
+  box(width, 0.1, depth, lam(0x3a2230), 0, -0.05, mid, room);          // carpet
+  box(width, 0.1, depth, lam(0x14161d), 0, ceil - 0.05, mid, room);    // ceiling
+  box(width, ceil, 0.2, lam(0x2a3142), 0, ceil / 2, back, room);      // back wall
+  box(0.2, ceil, depth, lam(0x283040), -width / 2, ceil / 2, mid, room); // side walls
+  box(0.2, ceil, depth, lam(0x283040), width / 2, ceil / 2, mid, room);
+  if (layout === 'surround') box(width, ceil, 0.2, lam(0x2a3142), 0, ceil / 2, front, room); // wall behind you too
+
+  // Seats: two batched meshes for every seat in the room
+  spots.sort((p, q) => p.order - q.order);
+  const seatGeo = new THREE.BoxGeometry(0.46, 0.08, 0.44), backGeo = new THREE.BoxGeometry(0.46, 0.55, 0.06);
+  const seats = new THREE.InstancedMesh(seatGeo, lam(0x7a2f3a), spots.length), backs = new THREE.InstancedMesh(backGeo, lam(0x5d222b), spots.length);
+  dummyChild.position.set(0, 0.3, -0.22);
+  spots.forEach((sp, i) => {
+    dummy.position.set(sp.x, sp.y + 0.45, sp.z); dummy.lookAt(sp.face[0], sp.y + 0.45, sp.face[1]); dummy.updateMatrixWorld(true);
+    seats.setMatrixAt(i, dummy.matrix); backs.setMatrixAt(i, dummyChild.matrixWorld);
+  });
+  room.add(seats, backs);
+  seatSpots = spots.map((sp) => ({ x: sp.x, y: sp.y, z: sp.z, face: sp.face, r: Math.floor(sp.order / (layout === 'surround' ? 10 : 100)) }));
+
+  // Timing lights on the wall facing you (and behind you in the round), above every head
+  const addLights = (z, dir) => {
+    box(3.6, 1.1, 0.08, lam(0x161a22), 0, lightY, z + dir * 0.08, room);
+    ['g', 'a', 'r'].forEach((k, i) => {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(0.4, 40), new THREE.MeshBasicMaterial({ color: LIGHT[k] }));
+      m.position.set((i - 1) * 1.1 * dir, lightY, z + dir * 0.13); if (dir < 0) m.rotation.y = Math.PI; room.add(m); wallLights[k].push(m);
+    });
+  };
+  addLights(back, 1);
+  if (layout === 'surround') addLights(front, -1);
+  wallLights.top = new THREE.Vector3(0, lightY - 0.45 + 0.55, back);
+  if (houseLight) houseLight.position.set(0, ceil - 1.1, layout === 'surround' ? 0 : (back - 2.9) / 2);
+  setWallLights(state?.signal || 'idle');
 }
 
 /* Audience: same count, colours and reactions as the 2D audience on the current screen, seated in the hall */
@@ -217,20 +269,76 @@ function buildCharacter(seat, i, far = false) {
 function buildAudience(n, type) {
   for (const a of avatars) hall.remove(a.group);
   avatars = [];
-  seatPositions(n).forEach((pos, i) => {
+  if (crowd) { hall.remove(crowd.bodies, crowd.heads); crowd = null; }
+  n = Math.min(n, seatSpots.length);
+  const near = Math.min(n, DETAIL);
+  seatPositions(near).forEach((pos, i) => {
     const p = buildCharacter(App.audience.seatKind(type, i), i, i >= 32);
     p.g.position.copy(pos);
-    p.g.lookAt(0, pos.y, 0.4); // face the speaker
+    const f = seatSpots[i].face; p.g.lookAt(f[0], pos.y, f[1]); // face the speaker
     hall.add(p.g);
     avatars.push({ group: p.g, head: p.head, bodyMat: p.bodyMat, shirt: p.shirt, blink: p.blink, hands: p.hands, tail: p.tail, eyes: p.head.userData.eyes || [],
       baseRot: p.g.rotation.clone(), phase: Math.random() * 6, nodUntil: 0, distracted: false, gesture: '', applaud: false, blinking: false, yaw: 0, roll: 0, pitch: 0, lean: 0 });
   });
+  if (n > near) buildCrowd(near, n, type);
+}
+/* The rest of a big crowd: simple seated figures drawn in two batches (bodies and heads), still turning,
+   nodding and greying out with the same reactions as everyone else. */
+function buildCrowd(from, to, type) {
+  const count = to - from;
+  const bodies = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.2, 0.55, 8), new THREE.MeshLambertMaterial(), count);
+  const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshLambertMaterial(), count);
+  const items = [];
+  for (let j = 0; j < count; j++) {
+    const i = from + j, sp = seatSpots[i], seat = App.audience.seatKind(type, i), c = App.audience.colours(seat, i);
+    dummy.position.set(sp.x, sp.y, sp.z); dummy.rotation.set(0, 0, 0); dummy.lookAt(sp.face[0], sp.y, sp.face[1]); dummy.updateMatrix();
+    const base = dummy.matrix.clone();
+    dummyChild.position.set(0, 0.72, 0); dummyChild.rotation.set(0, 0, 0); dummy.updateMatrixWorld(true);
+    bodies.setMatrixAt(j, dummyChild.matrixWorld);
+    const shirt = new THREE.Color(c.shirt), skin = new THREE.Color(c.skin);
+    bodies.setColorAt(j, shirt); heads.setColorAt(j, skin);
+    items.push({ base, shirt, phase: Math.random() * 6, yaw: 0, pitch: 0, roll: 0, gesture: '', distracted: false, wasGrey: false, nodUntil: 0, wasNod: false });
+  }
+  hall.add(bodies, heads);
+  crowd = { bodies, heads, items, from };
+}
+const crowdM = new THREE.Matrix4(), crowdQ = new THREE.Quaternion(), crowdE = new THREE.Euler(), crowdP = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), GREY = new THREE.Color(0x55606f);
+function animateCrowd(now, level) {
+  if (!crowd) return;
+  const still = level === 'still', k = still ? 1 : 0.12;
+  crowd.items.forEach((a, j) => {
+    let yaw = 0, roll = 0, pitch = 0;
+    if (a.distracted) { pitch = 0.55; yaw = 0.6; }
+    else if (a.gesture === 'g-left' || a.gesture === 'g-whisper-l') yaw = 0.55;
+    else if (a.gesture === 'g-right' || a.gesture === 'g-whisper-r') yaw = -0.55;
+    else if (a.gesture === 'g-tilt') roll = 0.3;
+    a.yaw += (yaw - a.yaw) * k; a.pitch += (pitch - a.pitch) * k; a.roll += (roll - a.roll) * k;
+    const nod = now < a.nodUntil ? Math.sin((a.nodUntil - now) / 120) * 0.25 : 0;
+    const breath = still ? 0 : Math.sin(now / 1100 + a.phase) * 0.01;
+    crowdQ.setFromEuler(crowdE.set(a.pitch + nod, a.yaw, a.roll));
+    crowdM.compose(crowdP.set(0, 1.13 + breath, 0), crowdQ, ONE).premultiply(a.base);
+    crowd.heads.setMatrixAt(j, crowdM);
+    if (a.distracted !== a.wasGrey) { crowd.bodies.setColorAt(j, a.distracted ? a.shirt.clone().lerp(GREY, 0.7) : a.shirt); a.wasGrey = a.distracted; crowd.bodies.instanceColor.needsUpdate = true; }
+  });
+  crowd.heads.instanceMatrix.needsUpdate = true;
 }
 function syncAudience(el, now) {
   const people = el ? [...el.querySelectorAll('.person')] : [];
-  const type = App.audience.typeOf();
-  const key = people.length + ':' + type;
-  if (key !== audienceKey) { audienceKey = key; buildAudience(people.length, type); }
+  const type = App.audience.typeOf(), layout = App.audience.layoutFor(App.audience.current().size, mode === 'vr');
+  const key = people.length + ':' + type + ':' + layout;
+  if (key !== audienceKey) {
+    audienceKey = key;
+    if (layout !== roomLayout) buildRoom(layout);
+    buildAudience(people.length, type);
+    fixedCount = -1; // re-frame the camera on a flat screen
+  }
+  if (crowd) crowd.items.forEach((a, j) => {
+    const p = people[crowd.from + j]; if (!p) return;
+    a.distracted = p.classList.contains('distracted');
+    a.gesture = ['g-left', 'g-right', 'g-tilt', 'g-whisper-l', 'g-whisper-r'].find((c) => p.classList.contains(c)) || '';
+    if (p.classList.contains('nod') && !a.wasNod) a.nodUntil = now + 1200;
+    a.wasNod = p.classList.contains('nod');
+  });
   const grey = new THREE.Color(0x55606f);
   avatars.forEach((a, i) => {
     const p = people[i]; if (!p) return;
@@ -245,6 +353,7 @@ function syncAudience(el, now) {
 }
 function animateAudience(now) {
   const level = App.audience.motionLevel ? App.audience.motionLevel() : (reduced() ? 'still' : 'lively');
+  animateCrowd(now, level);
   const still = level === 'still', k = still ? 1 : 0.12; // ease towards each pose
   for (const a of avatars) {
     // Target pose from the shared gesture (set by audience.js) or distraction
@@ -292,7 +401,45 @@ function lighten(hex) {
 }
 /* The information board, laid out like a club timing board. 'wide' for landscape screens and VR, 'tall' for
    phones held upright. Returns the clickable regions (canvas pixels). */
-const BOARD = { wide: [1600, 1000], tall: [1000, 1300], strip: [2240, 700] };
+const BOARD = { wide: [2400, 1000], tall: [1000, 1300], strip: [2240, 700] };
+/* A settings cell: ‹ and › step through the options; the middle opens the pop-up of every option. */
+function drawCell(c, text, cell, x, y, w, h, size, hover, regions) {
+  const aw = Math.min(74, w * 0.2), id = 's:' + cell.id, mid = w - aw * 2;
+  rr(c, x, y, w, h, 18, '#1b2a42');
+  if (cell.enabled) {
+    const zones = [[id + ':prev', x, aw], [id, x + aw, mid], [id + ':next', x + w - aw, aw]];
+    for (const [zid, zx, zw] of zones) {
+      if (hover === zid) rr(c, zx, y, zw, h, 18, '#2c4466');
+      regions.push({ id: zid, x: zx, y, w: zw, h });
+    }
+    text('‹', x + aw / 2, y + h / 2, size.arrow, '#79ddb8', 700, 'center');
+    text('›', x + w - aw / 2, y + h / 2, size.arrow, '#79ddb8', 700, 'center');
+  }
+  text(cell.label, x + aw + 4, y + h * 0.3, size.label, '#9dacc4', 700, 'left', mid - 8);
+  text(cell.value, x + aw + 4, y + h * 0.68, size.value, cell.enabled ? '#ffffff' : '#7d8aa0', 750, 'left', mid - 8);
+}
+/* In VR the option pop-up is drawn on the board itself (on flat screens it is a page pop-up). */
+function drawPopup(c, text, W, H, pop, hover) {
+  const regions = [];
+  c.fillStyle = 'rgba(5,9,18,0.72)'; c.fillRect(0, 0, W, H);
+  const cw = W - 160, chh = H - 120, x0 = 80, y0 = 60;
+  rr(c, x0, y0, cw, chh, 32, '#132033');
+  c.strokeStyle = '#2f4560'; c.lineWidth = 5; c.beginPath(); c.roundRect(x0, y0, cw, chh, 32); c.stroke();
+  text('Choose ' + pop.label.toLowerCase(), x0 + 40, y0 + 64, 54, '#79ddb8', 800, 'left', cw - 80);
+  const n = pop.options.length, cols = n > 8 ? 4 : n > 4 ? 3 : 2, rows = Math.ceil(n / cols);
+  const gx = 24, bw = (cw - 80 - (cols - 1) * gx) / cols, bh = Math.min(190, (chh - 280 - (rows - 1) * gx) / rows);
+  pop.options.forEach((o, i) => {
+    const bx = x0 + 40 + (i % cols) * (bw + gx), by = y0 + 110 + Math.floor(i / cols) * (bh + gx), cur = i === pop.index, id = 'o:' + i;
+    rr(c, bx, by, bw, bh, 20, cur ? '#57ca9c' : hover === id ? '#2c4466' : '#1b2a42');
+    text((cur ? '✓ ' : '') + o, bx + bw / 2, by + bh / 2, 58, cur ? '#08251b' : '#ffffff', 800, 'center', bw - 30);
+    regions.push({ id, x: bx, y: by, w: bw, h: bh });
+  });
+  const cx = x0 + 40, cy = y0 + chh - 120, cwid = cw - 80;
+  rr(c, cx, cy, cwid, 90, 20, hover === 'o:cancel' ? '#2c4466' : '#24344c');
+  text('Cancel', cx + cwid / 2, cy + 45, 46, '#bfcfe8', 750, 'center');
+  regions.push({ id: 'o:cancel', x: cx, y: cy, w: cwid, h: 90 });
+  return regions;
+}
 function drawBoard(c, layout, m, hover, opts = {}) {
   if (layout === 'strip') return drawStrip(c, m, hover);
   const [W, H] = BOARD[layout], tall = layout === 'tall', regions = [];
@@ -344,10 +491,10 @@ function drawBoard(c, layout, m, hover, opts = {}) {
   if (m.extra) text(m.extra, pad, y + 4, tall ? 30 : 32, '#f2c66b', 600, 'left', W - pad * 2);
 
   // Clock, status and the three timing lights
-  const clockY = tall ? 640 : 480, lightsX = tall ? W - pad - 290 : 1180, lr = tall ? 40 : 46, gap = tall ? 100 : 125;
+  const clockY = tall ? 640 : 480, lr = tall ? 40 : 46, gap = tall ? 100 : 125, lightsX = W - pad - (tall ? 290 : 2 * lr + 2 * gap + 20);
   if (m.clock) text(m.clock, pad - 6, clockY, tall ? 140 : 150, clockCss(m.signal), 800);
-  text(m.status, pad, clockY + (tall ? 110 : 120), tall ? 36 : 40, '#81dcb7', 700, 'left', tall ? W - pad * 2 : 1040);
-  if (m.cue) text(m.cue, pad, clockY + (tall ? 160 : 172), tall ? 28 : 30, '#ffe3a3', 600, 'left', tall ? W - pad * 2 : 1040);
+  text(m.status, pad, clockY + (tall ? 110 : 112), tall ? 36 : 40, '#81dcb7', 700, 'left', tall ? W - pad * 2 : W - pad * 2 - 380);
+  if (m.cue) text(m.cue, pad, clockY + (tall ? 160 : 156), tall ? 28 : 30, '#ffe3a3', 600, 'left', tall ? W - pad * 2 : W - pad * 2 - 380);
   const on = lightsFor(m.signal);
   ['g', 'a', 'r'].forEach((k, i) => {
     c.save();
@@ -362,30 +509,25 @@ function drawBoard(c, layout, m, hover, opts = {}) {
   const cells = m.settings;
   if (cells.length) {
     const rows = tall ? (cells.length > 3 ? [cells.slice(0, 3), cells.slice(3)] : [cells]) : [cells];
-    const ch = tall ? 112 : 120;
+    const ch = tall ? 112 : 136, size = tall ? { label: 24, value: 34, arrow: 48 } : { label: 28, value: 42, arrow: 58 };
     rows.forEach((row, ri) => {
-      const cy = (tall ? 860 : 670) + ri * (ch + 14);
+      const cy = (tall ? 860 : 672) + ri * (ch + 14);
       const cw = (W - pad * 2 - (row.length - 1) * 16) / row.length;
-      row.forEach((cell, i) => {
-        const x = pad + i * (cw + 16), id = 's:' + cell.id, hot = cell.enabled && hover === id;
-        rr(c, x, cy, cw, ch, 18, hot ? '#2c4466' : '#1b2a42');
-        text(cell.label, x + 22, cy + 32, 24, '#9dacc4', 700, 'left', cw - 60);
-        text(cell.value, x + 22, cy + 80, tall ? 34 : 36, cell.enabled ? '#ffffff' : '#7d8aa0', 700, 'left', cw - 64);
-        if (cell.enabled) { text('›', x + cw - 30, cy + ch / 2, 50, '#79ddb8', 700, 'center'); regions.push({ id, x, y: cy, w: cw, h: ch }); }
-      });
+      row.forEach((cell, i) => drawCell(c, text, cell, pad + i * (cw + 16), cy, cw, ch, size, hover, regions));
     });
   }
 
   // Actions
   const acts = m.actions.length ? m.actions : [{ id: '', label: 'Follow the timing lights', enabled: false, bg: '#26324a', ink: '#9dacc4' }];
-  const by = tall ? H - 170 : 840, bh = tall ? 125 : 120;
+  const by = tall ? H - 170 : 828, bh = tall ? 125 : 146;
   const bw = (W - pad * 2 - (acts.length - 1) * 20) / acts.length;
   acts.forEach((a, i) => {
     const x = pad + i * (bw + 20), id = 'a:' + a.id, hot = a.enabled && hover === id;
     rr(c, x, by, bw, bh, 22, a.enabled ? (hot ? lighten(a.bg) : a.bg) : '#26324a');
-    text(a.label, x + bw / 2, by + bh / 2, tall ? 40 : 44, a.enabled ? a.ink : '#5d6b82', 750, 'center', bw - 30);
+    text(a.label, x + bw / 2, by + bh / 2, tall ? 40 : 54, a.enabled ? a.ink : '#5d6b82', 750, 'center', bw - 30);
     if (a.enabled) regions.push({ id, x, y: by, w: bw, h: bh });
   });
+  if (opts.vr && m.popup) return drawPopup(c, text, W, H, m.popup, hover); // only the pop-up can be pressed while it is open
   return regions;
 }
 
@@ -431,13 +573,7 @@ function drawStrip(c, m, hover) {
   // Right column: settings cells (up to two rows of three), then big buttons
   const cells = m.settings.slice(0, 6), cols = Math.min(3, Math.max(1, cells.length)), ch = 128, gap = 16;
   const cw = (RW - (cols - 1) * gap) / cols;
-  cells.forEach((cell, i) => {
-    const x = R + (i % cols) * (cw + gap), y = 40 + Math.floor(i / cols) * (ch + gap), id = 's:' + cell.id, hot = cell.enabled && hover === id;
-    rr(c, x, y, cw, ch, 20, hot ? '#2c4466' : '#1b2a42');
-    text(cell.label, x + 24, y + 36, 30, '#9dacc4', 700, 'left', cw - 64);
-    text(cell.value, x + 24, y + 88, 40, cell.enabled ? '#ffffff' : '#7d8aa0', 750, 'left', cw - 70);
-    if (cell.enabled) { text('›', x + cw - 32, y + ch / 2, 58, '#79ddb8', 700, 'center'); regions.push({ id, x, y, w: cw, h: ch }); }
-  });
+  cells.forEach((cell, i) => drawCell(c, text, cell, R + (i % cols) * (cw + gap), 40 + Math.floor(i / cols) * (ch + gap), cw, ch, { label: 30, value: 40, arrow: 60 }, hover, regions));
   if (!cells.length && m.cue) text(m.cue, R, 120, 36, '#ffe3a3', 650, 'left', RW);
   const acts = m.actions.length ? m.actions : [{ id: '', label: 'Follow the timing lights', enabled: false, bg: '#26324a', ink: '#9dacc4' }];
   const by = H - 200, bh = 160, bw = (RW - (acts.length - 1) * 20) / acts.length;
@@ -466,7 +602,7 @@ function update(now) {
     lastRead = now;
     state = App.stage.model();
     const key = JSON.stringify([state.title, state.chips, state.prompt, state.extra, state.big, state.clock, state.status, state.cue, state.buzz, state.signal,
-      state.settings.map((c) => [c.label, c.value, c.enabled]), state.actions.map((a) => [a.label, a.enabled]), hoverId, mode, boardLayout]);
+      state.settings.map((c) => [c.label, c.value, c.enabled]), state.actions.map((a) => [a.label, a.enabled]), hoverId, mode, boardLayout, state.popup ? [state.popup.id, state.popup.index] : null]);
     if (key !== boardKey) {
       const was = boardKey ? JSON.parse(boardKey)[9] : null;
       if (state.signal !== was) setWallLights(state.signal);
@@ -594,7 +730,8 @@ export const isOpen = () => mode === 'vr';
 let fixedHost = null, fixedRO = null, fixedCount = -1, board = null, boardLayout = 'wide', boardTopNdc = -1;
 function fixedFrame() {
   update(performance.now());
-  if (avatars.length !== fixedCount) { fixedCount = avatars.length; fitFixed(); } // re-frame when the audience changes
+  const seen = avatars.length + (crowd ? crowd.items.length : 0);
+  if (seen !== fixedCount) { fixedCount = seen; fitFixed(); } // re-frame when the audience changes
   renderer.render(scene, camera);
 }
 /* The board hangs from the camera, so it stays anchored to the bottom of the screen whatever the camera does.
@@ -618,9 +755,9 @@ function layoutBoard(pxW = 1000, pxH = 800) {
     board = { rig, pivot, mesh, ctx: t.ctx, tex: t.tex, regions: [], ratio: H / W };
   }
   const tall = layout === 'tall', strip = layout === 'strip';
-  const tilt = tall ? 0.3 : strip ? 0.5 : 0.42, maxShare = tall ? 0.6 : strip ? 0.58 : 0.52;
+  const tilt = tall ? 0.3 : strip ? 0.5 : 0.48, maxShare = tall ? 0.6 : strip ? 0.58 : 0.52;
   // The strip leaves the bottom-right corner free for ⚙ Settings (by shifting left) instead of rising above it
-  const reserve = strip ? (175 / pxW) * 2 * camera.aspect : 0;
+  const reserve = strip ? (205 / pxW) * 2 * camera.aspect : 0;
   // Widest board whose top stays within maxShare of the screen height
   let w = 2 * camera.aspect * (strip ? 0.985 : 0.97) - reserve, top = 1;
   for (let i = 0; i < 60; i++) {
@@ -630,7 +767,7 @@ function layoutBoard(pxW = 1000, pxH = 800) {
     w *= 0.97;
   }
   // Keep the bottom-right corner clear for the ⚙ Settings button: if the board's bottom edge reaches it, raise the board.
-  const halfW = w / 2 / camera.aspect, gapPx = (1 - halfW) * pxW / 2 + (strip ? 175 / 2 : 0), lift = gapPx < 170 ? (64 / pxH) * 2 : 0;
+  const halfW = w / 2 / camera.aspect, gapPx = (1 - halfW) * pxW / 2 + (strip ? 205 / 2 : 0), lift = gapPx < 205 ? (80 / pxH) * 2 : 0;
   board.pivot.position.set(-reserve / 2, -1.01 + lift, -1); board.pivot.rotation.x = -tilt;
   top = (-1 + lift + w * board.ratio * Math.cos(tilt)) / (1 + w * board.ratio * Math.sin(tilt));
   board.mesh.scale.set(w, w, 1); board.mesh.position.set(0, (w * board.ratio) / 2, 0);
@@ -641,7 +778,7 @@ const tmpV = new THREE.Vector3();
 /* Frame the listeners: the camera stays on the stage (where you would stand) and widens or steps back
    until every occupied seat, head to knees, fits in the space above the board. */
 function framingPoints() {
-  const n = avatars.length;
+  const n = avatars.length + (crowd ? crowd.items.length : 0);
   const spots = n ? seatSpots.slice(0, n) : seatSpots.filter((p) => p.r < 2);
   const pts = [];
   for (const p of spots) for (const dy of [0.2, 1.38]) for (const dx of [-0.32, 0.32]) pts.push(new THREE.Vector3(p.x + dx, p.y - 0.45 + dy, p.z));
@@ -657,17 +794,26 @@ function fitFixed() {
   const centre = pts.reduce((acc, p) => acc.add(p), new THREE.Vector3()).multiplyScalar(1 / pts.length);
   const target = new THREE.Vector3(centre.x, centre.y + 0.1, centre.z);
   const bounds = () => { let lo = 9, hi = -9, wide = 0; for (const p of pts) { tmpV.copy(p).project(camera); lo = Math.min(lo, tmpV.y); hi = Math.max(hi, tmpV.y); wide = Math.max(wide, Math.abs(tmpV.x)); } return { lo, hi, wide }; };
+  // Search camera height, distance and field of view for the closest fit (no wider than 90°, so nothing looks
+  // stretched). Lower viewpoints stack the raked rows more tightly, which helps big crowds fit above the board.
   let best = null;
-  for (let fov = 46; fov <= 110 && !best; fov += 3) {
-    for (let z = 0; z <= 1.9 && !best; z += 0.25) {
-      camera.fov = fov; camera.position.set(0, 1.6, z); camera.lookAt(target);
-      camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-      // Tilt down until the lowest listener clears the board, then check the fit
-      for (let i = 0; i < 80; i++) { const b = bounds(); if (b.lo >= floor || b.hi >= 0.86) break; camera.rotateX(-0.01); camera.updateMatrixWorld(); }
-      const b = bounds();
-      if (b.wide <= 0.9 && b.lo >= floor && b.hi <= 0.86) best = true;
+  for (const y of [1.6, 1.35, 1.1]) {
+    for (let fov = 46; fov <= 90; fov += 4) {
+      for (let z = 0; z <= 1.9; z += 0.25) {
+        camera.fov = fov; camera.position.set(0, y, z); camera.lookAt(target);
+        camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+        for (let i = 0; i < 80; i++) { const bb = bounds(); if (bb.lo >= floor || bb.hi >= 0.86) break; camera.rotateX(-0.01); camera.updateMatrixWorld(); }
+        const bb = bounds();
+        const over = Math.max(0, floor - bb.lo) + Math.max(0, bb.hi - 0.86) + Math.max(0, bb.wide - 0.94);
+        // prefer a fit; then the natural eye height; then a narrower view (bigger listeners)
+        const score = over * 100 + (y === 1.6 ? 0 : 0.3) + fov / 200;
+        if (!best || score < best.score) best = { score, y, fov, z, q: camera.quaternion.clone() };
+      }
     }
+    if (best && best.score < 1) break; // fits at this height
   }
+  camera.fov = best.fov; camera.position.set(0, best.y, best.z); camera.quaternion.copy(best.q);
+  camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   // Spare room above (tall screens): tilt up so the audience sits just above the board, showing the hall and its lights
   for (let i = 0; i < 60; i++) {
     const b = bounds();
@@ -743,3 +889,5 @@ export function boardRegionScreen(id) {
   return { x: rect.left + (p.x + 1) / 2 * rect.width, y: rect.top + (1 - p.y) / 2 * rect.height };
 }
 export const boardRegions = () => (board ? board.regions.map((r) => r.id) : []);
+/** Test helper: which room is built and how many listeners it shows. */
+export const roomInfo = () => ({ layout: roomLayout, seats: seatSpots.length, detailed: avatars.length, batched: crowd ? crowd.items.length : 0 });

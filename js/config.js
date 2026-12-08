@@ -6,7 +6,7 @@
     // Placeholder brand: "Table Topics" is a Toastmasters International trademark, so it is no longer used as the product name.
     brand: 'Impromptu Studio',
     tagline: 'Train quick thinking and confident spontaneous speaking',
-    version: '5.9.0',
+    version: '6.0.0',
     storage: {
       history: 'impromptu-history-v2',
       prefs: 'impromptu-preferences-v3',

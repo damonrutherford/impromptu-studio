@@ -45,10 +45,21 @@
      Each activity (Impromptu Studio, each drill, Roulette) keeps its own { type, motion, size }.
      type: an audience type or 'random'; motion: 'lively' | 'subtle' | 'distracted'; size: '0' | 'small' | 'large'.
      'random' picks a new type, movement and size every round (App.audience.reroll). */
-  // The theatre's rows, front to back (seats per row). Large fills every seat; js/vr.js builds the same rows.
-  const HALL_ROWS = [6, 8, 8, 10, 10, 12, 12];
-  const HALL_SEATS = HALL_ROWS.reduce((a, b) => a + b, 0);
-  const SIZES = { 0: 0, small: 6, large: HALL_SEATS };
+  // Rooms for each size (js/vr.js builds the same seats, so counts match exactly):
+  //   hall (Small, Medium): seven raked rows; wide: ten longer, curved rows in a wider, deeper hall;
+  //   surround: theatre in the round, rings of seats all the way round you (VR; flat screens show the wide hall).
+  const LAYOUTS = {
+    hall: { rows: [6, 8, 8, 10, 10, 12, 12] },
+    wide: { rows: [10, 12, 14, 14, 16, 16, 16, 18, 16, 18] },
+    surround: { rings: [3.0, 4.1, 5.2, 6.3, 7.4, 8.5], spacing: 0.85 }
+  };
+  const ringSeats = (r) => Math.floor((2 * Math.PI * r) / LAYOUTS.surround.spacing);
+  const sum = (a) => a.reduce((x, y) => x + y, 0);
+  const HALL_ROWS = LAYOUTS.hall.rows, HALL_SEATS = sum(HALL_ROWS);
+  const SIZES = { 0: 0, small: 6, medium: HALL_SEATS, wide: sum(LAYOUTS.wide.rows), surround: sum(LAYOUTS.surround.rings.map(ringSeats)) };
+  const SIZE_WORDS = { small: 'small', medium: 'full-house', wide: 'huge, wall-to-wall', surround: 'surrounding' };
+  /** Which room a size uses. Surround needs a headset to turn around in; flat screens show the wide hall. */
+  const layoutFor = (size, vr) => (size === 'wide' ? 'wide' : size === 'surround' ? (vr ? 'surround' : 'wide') : 'hall');
   const MOTIONS = ['lively', 'subtle', 'distracted'];
   let area = 'impromptu';
   const rolled = {}, listeners = [];
@@ -57,12 +68,13 @@
     const p = App.ui.prefs, old = String(p.get('audience') || '6');
     return { type: TYPES[p.get('audienceType')] ? p.get('audienceType') : 'people',
       motion: old.endsWith('c') ? 'distracted' : p.get('audienceMotion') === 'subtle' ? 'subtle' : 'lively',
-      size: old === '0' ? '0' : parseInt(old, 10) > 10 ? 'large' : 'small' };
+      size: old === '0' ? '0' : parseInt(old, 10) > 10 ? 'medium' : 'small' };
   }
   function settingsFor(a = area) {
     const all = App.ui.prefs.get('audienceByArea') || {}, s = { ...defaults(), ...(all[a] || {}) };
     if (s.type !== 'random' && !TYPES[s.type]) s.type = 'people';
     if (!MOTIONS.includes(s.motion)) s.motion = 'lively';
+    if (s.size === 'large') s.size = 'medium'; // 5.9's Large is now Medium
     if (!(s.size in SIZES)) s.size = 'small';
     return s;
   }
@@ -79,7 +91,7 @@
     const pick = (list) => list[Math.floor(Math.random() * list.length)];
     const prev = rolled[a];
     let next;
-    do next = { type: pick(Object.keys(TYPES)), motion: pick(MOTIONS), size: pick(['small', 'large']) };
+    do next = { type: pick(Object.keys(TYPES)), motion: pick(MOTIONS), size: pick(['small', 'medium', 'wide', 'surround']) };
     while (prev && !force && next.type === prev.type && next.size === prev.size);
     rolled[a] = next;
     if (a === area) notify();
@@ -187,9 +199,9 @@
       const cur = current(), n = SIZES[cur.size] || 0, view = $(ids.view), distracted = cur.motion === 'distracted';
       if (!view) return;
       const type = cur.type, T = TYPES[type];
-      view.innerHTML = ''; view.classList.toggle('off', n === 0); view.classList.toggle('crowd', n > 15);
+      view.innerHTML = ''; view.classList.toggle('off', n === 0); view.classList.toggle('crowd', n > 15); view.classList.toggle('mega', n > HALL_SEATS);
       view.dataset.type = type;
-      const size = n > 15 ? 'packed, full-house' : 'small';
+      const size = SIZE_WORDS[cur.size] || 'small';
       $(ids.caption).textContent = (cur.random && n ? '🎲 This round: ' : '') + (n === 0 ? 'Audience hidden'
         : distracted ? `A ${size} audience of ${T.noun}; some are already distracted. Win them over!`
           : type === 'people' ? `A ${size}, friendly audience is listening.` : `A ${size} audience of ${T.noun} is listening.`);
@@ -258,5 +270,5 @@
   const typeOptions = () => Object.entries(TYPES).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join('') + '<option value="random">🎲 Random (type, movement and size)</option>';
 
   App.audience = { create, TYPES, MIX, seatKind, colours, typeOf, countOf, bindPickers, typeOptions, motionLevel,
-    HALL_ROWS, HALL_SEATS, SIZES, settingsFor, setSetting, current, reroll, setArea, onChange, area: () => area };
+    HALL_ROWS, HALL_SEATS, SIZES, LAYOUTS, ringSeats, layoutFor, settingsFor, setSetting, current, reroll, setArea, onChange, area: () => area };
 })();
