@@ -228,6 +228,7 @@
     setStatus('Done — review your result');
     cue(''); $('live-caption').textContent = '';
     $('start').disabled = false;
+    audience.applaud();
     showResult();
     if (prefs.get('autoSave')) save(true);
     if (prefs.get('autoAI') && App.ai.available) await runAutoAI();
@@ -257,6 +258,10 @@
     setMetric('m-longest', au ? secs(au.longestPauseMs) : '—', au && au.longestPauseMs >= 4000 ? 'warn' : '');
     setMetric('m-wpm', m.wpm ?? '—', m.wpm && (m.wpm < 100 || m.wpm > 175) ? 'warn' : '');
     setMetric('m-fillers', m.words ? (m.fillers.possible ? `${m.fillers.definite} + ${m.fillers.possible}?` : String(m.fillers.definite)) : '—');
+    // Speaking confidence (shared with every drill)
+    const conf = au ? App.feedback.confidence({ firstSpeechMs: au.firstSpeechMs, pauseCount: au.pauseCount, longestPauseMs: au.longestPauseMs, speechSpanMs: au.speechSpanMs, elapsedS: a.elapsed, words: m.words, fillers: m.fillers.definite }) : null;
+    a.confidence = conf ? conf.score : null;
+    $('confidence-meter').innerHTML = App.feedback.meterHTML(conf);
     $('metrics-note').textContent = au
       ? 'Timing figures are estimated from microphone loudness; background noise can affect them. Fillers shown as “definite + possible?”. Live captions often leave out “um” and “uh”.'
       : 'Turn on “Record and measure my speech” to measure time to first word and pauses. Words per minute and fillers need a transcript.';
@@ -392,7 +397,7 @@
       attempt: a.n, round: a.rounds > 1 ? a.round : undefined, rounds: a.rounds > 1 ? a.rounds : undefined, preset: a.preset, targetSeconds: a.targetSeconds, speakingSeconds: a.elapsed, finish: a.verdict.code,
       words: m.words, wpm: m.wpm, fillers: m.fillers.definite, transcript: a.transcript, structure: $('structure').value,
       audio: a.audio ? { firstSpeechMs: a.audio.firstSpeechMs, pauseCount: a.audio.pauseCount, longestPauseMs: a.audio.longestPauseMs, speechSpanMs: a.audio.speechSpanMs } : null,
-      aiScore: a.ai?.overall ?? null
+      aiScore: a.ai?.overall ?? null, confidence: a.confidence ?? null
     });
     if (!ok) toast('Storage is full or unavailable');
     else if (!silent) toast('Saved to Progress');
@@ -443,13 +448,7 @@
         metrics: { speakingSeconds: a.elapsed, secondsToFirstWord: au?.firstSpeechMs != null ? au.firstSpeechMs / 1000 : null, pausesOver2s: au?.pauseCount ?? null, longestPauseSeconds: au ? au.longestPauseMs / 1000 : null, wordsPerMinute: m.wpm, fillerWords: m.fillers.definite, finish: a.verdict.text }
       });
       a.ai = d;
-      const scores = [['Content', d.content], ['Structure', d.structure], ['Clarity', d.clarity]].map(([l, v]) => `<div class="feedback-score"><b>${v ?? '—'}</b><span>${l}</span></div>`).join('');
-      const list = (x) => '<ul class="list">' + (x || []).map((y) => '<li>' + esc(y) + '</li>').join('') + '</ul>';
-      out.innerHTML = `<b>AI coaching · estimated overall ${esc(d.overall)}/100</b><div class="feedback-grid">${scores}</div><p>${esc(d.summary)}</p>`
-        + `<div class="coaching-section"><b>What worked</b>${list(d.strengths)}</div><div class="coaching-section"><b>Improvements</b>${list(d.improvements)}</div>`
-        + (d.deliveryNotes ? `<div class="coaching-section"><b>Measured timing (estimate)</b><p>${esc(d.deliveryNotes)}</p></div>` : '')
-        + `<div class="coaching-section"><b>Stronger opening</b><p>${esc(d.betterOpening || '—')}</p><b>Stronger conclusion</b><p>${esc(d.betterClosing || '—')}</p></div>`
-        + '<p class="note">The AI reads your words and the timing measurements only. It cannot hear your voice or see you, and its judgements may be wrong.</p>';
+      out.innerHTML = App.feedback.coachHTML(d);
       renderCompare(); resave();
     } catch (e) { out.textContent = 'Could not complete AI coaching: ' + e.message; }
     finally { b.textContent = 'Get AI coaching'; updateAIButtons(); }
@@ -516,17 +515,8 @@
     try {
       const d = await App.ai.rewrite({ topic: S.topic.question, structure: $('structure').value, transcript: a.transcript, targetSeconds: a.targetSeconds });
       a.rewrite = d;
-      const segs = text.diffWords(a.transcript, d.improved);
-      const kept = Math.round(text.keptRatio(segs) * 100);
-      const diffHtml = segs.map((x) => x.type === 'same' ? esc(x.text) : x.type === 'add' ? `<ins>${esc(x.text)}</ins>` : `<del>${esc(x.text)}</del>`).join(' ');
-      out.innerHTML = `<b>A stronger version of your answer</b>`
-        + (d.changes.length ? `<div class="coaching-section" style="border-top:0;margin-top:4px;padding-top:4px"><b>What changed and why</b><ol class="changes">${d.changes.map((c, i) => `<li><b>${i + 1}. ${esc(c.change)}</b><span>${esc(c.why)}</span></li>`).join('')}</ol></div>` : '')
-        + `<div class="coaching-section"><div class="legend-row"><span><ins>added</ins></span><span><del>removed</del></span><span>${kept}% of the new version uses your own words</span>`
-        + `<label class="inline-check" style="margin-left:auto"><input type="checkbox" id="rewrite-clean"> Show clean version</label></div>`
-        + `<div class="diff" id="rewrite-diff">${diffHtml}</div></div>`
-        + (/\[[^\]]+\]/.test(d.improved) ? '<p class="note">Text in [square brackets] is a placeholder: swap in a real example of your own.</p>' : '')
-        + '<p class="note">This is one way to improve your answer, written by AI. Keep what sounds like you, then press Try again and say it in your own words.</p>';
-      $('rewrite-clean').onchange = (e) => $('rewrite-diff').classList.toggle('clean', e.target.checked);
+      out.innerHTML = App.feedback.rewriteHTML(a.transcript, d, text, 'rewrite');
+      App.feedback.wireRewrite('rewrite');
     } catch (e) { out.textContent = 'Could not write a better version: ' + e.message; }
     finally { b.textContent = 'Show a better version'; updateAIButtons(); }
   }

@@ -27,9 +27,10 @@
     startRecording() {
       if (!Mic.canRecord() || !this.stream) return false;
       const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((m) => MediaRecorder.isTypeSupported?.(m));
-      this.chunks = [];
+      const chunks = (this.chunks = []);
       this.recorder = new MediaRecorder(this.stream, mime ? { mimeType: mime } : undefined);
-      this.recorder.ondataavailable = (e) => { if (e.data.size) this.chunks.push(e.data); };
+      this.recorder.chunks = chunks; // each recording keeps its own pieces, even if the next one starts straight away
+      this.recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
       this.recorder.start(500);
       return true;
     }
@@ -37,7 +38,7 @@
       return new Promise((resolve) => {
         const r = this.recorder;
         if (!r || r.state === 'inactive') return resolve(null);
-        r.onstop = () => resolve(new Blob(this.chunks, { type: r.mimeType || 'audio/webm' }));
+        r.onstop = () => resolve(new Blob(r.chunks, { type: r.mimeType || 'audio/webm' }));
         r.stop();
       });
     }

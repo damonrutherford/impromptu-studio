@@ -29,6 +29,9 @@ function startMock() {
         entry.model = j.model; entry.user = JSON.parse(j.messages[1].content);
         const sys = j.messages[0].content;
         const reply = sys.includes('illustrative answer') ? { example: 'An example.' }
+          : sys.includes('storytelling game') ? { topics: [{ question: 'Lighthouse' }, { question: 'two words' }, 'KITE!', { question: 'lighthouse' }, { question: 'x' }] }
+          : sys.includes('bridging') ? { topics: [{ question: 'Small habits build big results' }, { question: 'short' }] }
+          : sys.includes('debate questions') ? { topics: [{ question: 'Should meetings have a strict time limit?', difficulty: 'Beginner' }] }
           : sys.includes('practice questions') ? { topics: [{ question: 'What makes a great interview answer?', difficulty: 'Beginner' }, { question: 'What makes a great interview answer?' }, { question: 'x' }, 'Describe your dream job in three words.', { question: 'Q'.repeat(400), difficulty: 'Expert' }] }
             : sys.includes('Rewrite the speaker') ? { improved: 'A better answer.', changes: [{ change: 'Clear opening', why: 'Listeners know your point' }, { why: 'no change text' }, ...Array(6).fill({ change: 'c', why: 'w' })] }
               : coachReply;
@@ -139,9 +142,32 @@ test('topics: output is cleaned (dupes, too short, too long, bad levels) and usa
   assert.equal(d.topics[2].difficulty, 'Intermediate');
   assert.deepEqual(d.usage, { inputTokens: 120, outputTokens: 45, model: 'gpt-4.1-mini' });
   const sent = seen.at(-1).user;
-  assert.deepEqual(sent, { theme: 'job interviews', count: 12, difficulty: 'Mixed' });
+  assert.deepEqual(sent, { theme: 'job interviews', count: 12, difficulty: 'Mixed', kind: 'questions' });
   assert.equal((await post(app.base, '/api/topics', JSON.stringify({ theme: 'x'.repeat(81) }))).status, 400);
   assert.equal((await post(app.base, '/api/topics', JSON.stringify({}))).status, 400);
+});
+
+test('topics: each drill library kind gets its own prompt and clean-up', async () => {
+  const h = { 'Content-Type': 'application/json', 'X-User-Api-Key': 'sk-test-own-key-1234567890abcdef' };
+  const get = async (kind) => (await (await post(app.base, '/api/topics', JSON.stringify({ theme: 'the sea', count: 5, kind }), h)).json()).topics.map((t) => t.question);
+  assert.deepEqual(await get('words'), ['lighthouse', 'twowords', 'kite']);
+  assert.equal(seen.at(-1).user.kind, 'words');
+  assert.deepEqual(await get('messages'), ['Small habits build big results']);
+  assert.deepEqual(await get('debate'), ['Should meetings have a strict time limit?']);
+  await get('nonsense');
+  assert.equal(seen.at(-1).user.kind, 'questions');
+});
+
+test('activity: drills describe their exercise to coach, example and rewrite', async () => {
+  const h = { 'Content-Type': 'application/json', 'X-User-Api-Key': 'sk-test-own-key-1234567890abcdef' };
+  const activity = 'Rapid Fire drill: start within 2 seconds and keep talking for 20 seconds.';
+  await post(app.base, '/api/example', JSON.stringify({ topic: 'T', activity, targetSeconds: 20 }), h);
+  assert.equal(seen.at(-1).user.activity, activity);
+  await post(app.base, '/api/rewrite', JSON.stringify({ topic: 'T', transcript: 'My short answer.', activity }), h);
+  assert.equal(seen.at(-1).user.activity, activity);
+  await post(app.base, '/api/coach', JSON.stringify({ topic: 'T', transcript: 'My short answer.', activity }), h);
+  assert.equal(seen.at(-1).user.activity, activity);
+  assert.equal((await post(app.base, '/api/coach', JSON.stringify({ topic: 'T', transcript: 'x', activity: 'a'.repeat(301) }), h)).status, 400);
 });
 
 test('rewrite: validated output with at most 5 real changes', async () => {

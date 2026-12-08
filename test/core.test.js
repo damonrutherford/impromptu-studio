@@ -299,3 +299,25 @@ test('drill play screens: every activity has structures with examples and phrase
     assert.ok(d.params.some((p) => p.id === 'rounds' && !p.setup), d.id + ' default rounds stays in Settings');
   }
 });
+
+/* ---------- Speaking confidence (shared by every activity) ---------- */
+const FB = require('../js/feedback.js');
+test('confidence: quick, smooth, well-paced answers score high; slow starts and long pauses score lower', () => {
+  assert.equal(FB.confidence({}), null); // not measured
+  assert.equal(FB.confidence({ firstSpeechMs: null }).score, 0);
+  const great = FB.confidence({ firstSpeechMs: 1200, pauseCount: 0, longestPauseMs: 0, speechSpanMs: 60000, elapsedS: 60, words: 140, fillers: 0 });
+  assert.equal(great.score, 100); assert.equal(great.label, 'Confident'); assert.equal(great.parts.length, 4);
+  const shaky = FB.confidence({ firstSpeechMs: 7000, pauseCount: 4, longestPauseMs: 6000, speechSpanMs: 60000, elapsedS: 60, words: 80, fillers: 6 });
+  assert.ok(shaky.score < 40, 'shaky ' + shaky.score); assert.equal(shaky.label, 'Building confidence');
+  const noTranscript = FB.confidence({ firstSpeechMs: 2500, pauseCount: 1, longestPauseMs: 2500, elapsedS: 20, words: 0 });
+  assert.equal(noTranscript.parts.length, 2); // pace and fillers need words
+  assert.ok(noTranscript.score > 80 && noTranscript.score < 100);
+});
+test('tiles: graded like Impromptu Studio', () => {
+  const t = FB.tiles({ firstSpeechMs: 2000, pauseCount: 0, longestPauseMs: 0, elapsedS: 75, onTime: true, words: 0 });
+  assert.deepEqual(t.map((x) => x.cls), ['good', 'good', 'good', '', '', '']);
+  assert.equal(t[1].value, '1:15');
+  const w = FB.tiles({ firstSpeechMs: 8000, pauseCount: 5, longestPauseMs: 5000, elapsedS: 10, onTime: false, wpm: 200, words: 30, fillers: 2, possibleFillers: 1 });
+  assert.deepEqual(w.map((x) => x.cls), ['warn', 'warn', 'warn', 'warn', 'warn', '']);
+  assert.equal(w[5].value, '2 + 1?');
+});

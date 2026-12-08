@@ -47,13 +47,13 @@ input[type=checkbox]{accent-color:#168366}
 .audience{position:relative;overflow:hidden;border-radius:12px;background:radial-gradient(ellipse at 50% 25%,#354966 0,#1e2b41 54%,#10192a 100%);height:170px;margin:12px 0 8px;display:flex;align-items:flex-end;justify-content:center;gap:3px;padding:0 7px 13px}
 :root[data-theme="light"] .audience{border:1px solid #9bacc1}
 .audience.off{height:65px}
-.person{display:flex;flex-direction:column;align-items:center;justify-content:end;animation:idle 4s ease-in-out infinite alternate;transform-origin:bottom;transition:opacity .4s,filter .4s}
+.person{display:flex;flex-direction:column;align-items:center;justify-content:end;animation:breathe 3.8s ease-in-out infinite;transform-origin:bottom;transition:opacity .4s,filter .4s,rotate .5s ease,translate .5s ease}
 .person:nth-child(3n){transform:scale(.8)}
 .person.distracted{opacity:.45;filter:grayscale(1)}.person.distracted .head{translate:6px 4px}
 .person.nod .head{animation:nod .6s ease-in-out 2}
 .head{background:var(--skin);border-radius:50%;width:19px;height:19px;transition:translate .4s}
 .torso{background:var(--shirt);height:31px;width:26px;border-radius:12px 12px 5px 5px;margin-top:2px}
-@keyframes idle{to{translate:0 -3px}}
+@keyframes breathe{50%{scale:1 1.03}}
 @keyframes nod{50%{translate:0 4px}}
 #react-message{min-height:22px;font-size:13px;color:var(--muted)}
 .hidden{display:none!important}
@@ -256,6 +256,35 @@ body.vr-open{overflow:hidden}
 .k-monsters .grin{left:50%;bottom:3px;margin-left:-5px;width:10px;height:4px;border-radius:0 0 6px 6px;background:#1b1b1b}
 .k-monsters .torso{border-radius:14px 14px 6px 6px}
 .audience-pickers{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 4px}
+/* Vampires: pale faces, slicked hair with a widow's peak, red eyes, tiny fangs, high-collared capes */
+.k-vampire .hair{left:-1px;right:-1px;top:-2px;height:8px;background:#141018;border-radius:10px 10px 2px 2px;clip-path:polygon(0 0,100% 0,100% 100%,62% 70%,50% 100%,38% 70%,0 100%)}
+.k-vampire .eye{background:radial-gradient(circle,#b3122a 38%,#fff 44%)}
+.k-vampire .fang{bottom:2px;width:0;height:0;border-left:1.5px solid transparent;border-right:1.5px solid transparent;border-top:4px solid #fff}
+.k-vampire .fang.l{left:6px}.k-vampire .fang.r{right:6px}
+.k-vampire .torso{position:relative;border-radius:10px 10px 4px 4px;background:linear-gradient(90deg,var(--shirt) 0 38%,#a3172f 38% 62%,var(--shirt) 62%)}
+.k-vampire .collar{top:-9px;width:10px;height:12px;background:#a3172f;border:2px solid var(--shirt)}
+.k-vampire .collar.l{left:-3px;rotate:-24deg;border-radius:8px 2px 2px 2px}.k-vampire .collar.r{right:-3px;rotate:24deg;border-radius:2px 8px 2px 2px}
+/* Cats get tails */
+.k-cat .torso{position:relative}
+.k-cat .tail{right:-7px;bottom:2px;width:4px;height:18px;border-radius:4px;background:var(--skin);rotate:24deg;transform-origin:bottom;animation:tail 2.4s ease-in-out infinite alternate}
+@keyframes tail{to{rotate:44deg}}
+/* Movement (see App.audience.motionLevel): gestures are short-lived classes added by audience.js */
+.person .eye{transition:scale .08s}
+.person.blink .eye{scale:1 .1}
+.person.g-left .head{translate:-3px 0;rotate:-14deg}.person.g-right .head{translate:3px 0;rotate:14deg}
+.person.g-tilt .head{rotate:16deg}
+.person.g-lean{translate:0 -2px;scale:1.04}
+.person.g-fidget{animation:fidget .5s ease-in-out 2}
+.person.g-whisper-l{rotate:-9deg}.person.g-whisper-r{rotate:9deg}
+.person.g-whisper-l .head{translate:-3px 1px}.person.g-whisper-r .head{translate:3px 1px}
+.person.applaud{animation:clap .26s ease-in-out infinite}
+.person.applaud .torso{box-shadow:inset 0 -6px 0 rgba(255,255,255,.18)}
+@keyframes fidget{25%{translate:-2px 0}75%{translate:2px 0}}
+@keyframes clap{50%{translate:0 -3px}}
+.audience[data-motion="subtle"] .person{animation-duration:5s}
+.audience[data-motion="subtle"] .k-cat .tail{animation-duration:4s}
+.audience[data-motion="still"] .person,.audience[data-motion="still"] .person *{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){.person,.person *{animation:none!important}}
 @media(prefers-reduced-motion:reduce){.k-robots .antenna::after{animation:none}}
 
 
@@ -286,7 +315,10 @@ body.stage-open{overflow:hidden}
 .stage-chips span{background:#24344c;color:#bfcfe8;border-radius:99px;padding:3px 11px;font-size:12px;font-weight:600}
 .stage-buzz{color:#f06d6d;font-weight:800}
 .stage-buzz:empty{display:none}
-.desk-settings{background:#24344c;color:#e9edf7;border:0;border-radius:99px;padding:6px 14px;font-weight:750;font-size:14px}
+.stage-corner{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:3;
+  background:#24344c;color:#e9edf7;border:2px solid #2f4560;border-radius:14px;padding:10px 16px;font-weight:750;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.stage-corner:hover{background:#2c4466}
+@media (max-width:1340px){.stage-view:not(.is3d) .stage-desk{padding-bottom:calc(62px + env(safe-area-inset-bottom))}}
 .stage-big{font-size:clamp(34px,6vw,60px);font-weight:850;color:#79ddb8;line-height:1}
 .stage-prompt{font-size:clamp(18px,2.5vw,30px);font-weight:750;line-height:1.22;color:#e9edf7}
 .stage-extra{font-size:clamp(13px,1.5vw,17px);color:#f2c66b;white-space:pre-line}
@@ -328,3 +360,24 @@ body.stage-open{overflow:hidden}
   .stage-actions button{min-height:38px}
   .stage-cue,.stage-react{display:none}
 }
+
+/* v5.7: Speaking confidence meter (all activities) and per-answer review in drills */
+.confidence{margin:12px 0;padding:12px 14px;border:1px solid var(--line, #2f4560);border-radius:12px;text-align:left}
+.confidence-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.confidence-score{font-size:28px;font-weight:850;line-height:1}
+.confidence-score small{font-size:13px;font-weight:600;opacity:.7}
+.confidence-score.high{color:#34b87a}.confidence-score.mid{color:#d29a2c}.confidence-score.low{color:#d65c5c}
+.confidence-label{font-weight:700}
+.cmeter{height:8px;border-radius:99px;background:rgba(127,140,160,.25);overflow:hidden;margin:6px 0}
+.cmeter.big{height:14px}
+.cmeter i{display:block;height:100%;border-radius:99px;transition:width .5s}
+.cmeter i.high{background:#34b87a}.cmeter i.mid{background:#e0a838}.cmeter i.low{background:#e06464}
+.confidence-parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 16px;margin-top:6px}
+.confidence-parts span{font-size:13px;font-weight:700}
+.confidence-parts small{display:block;font-size:12px;color:var(--muted)}
+.drill-review{text-align:left;margin-top:18px;padding-top:14px;border-top:1px solid var(--line, #2f4560)}
+.drill-review h3{margin:0 0 4px}
+.review-pick{display:block;margin:8px 0}
+.review-pick select{width:100%}
+.review-prompt{font-weight:700;font-size:17px;margin:8px 0}
+#drill-confidence{margin-top:6px}

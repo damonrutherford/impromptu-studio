@@ -107,10 +107,12 @@ const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
 const glow = (c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1 });
 function addEyes(head, n, z, y = 0.025, size = 0.022, iris = 0x15151c, white = 0xffffff) {
   const xs = n === 1 ? [0] : n === 2 ? [-0.045, 0.045] : [-0.06, 0, 0.06];
+  head.userData.eyes = head.userData.eyes || [];
   for (const x of xs) {
     const s = n === 1 ? size * 1.9 : size;
     const w = new THREE.Mesh(new THREE.SphereGeometry(s, 12, 8), lam(white)); w.position.set(x, y + (n === 3 && x === 0 ? 0.03 : 0), z); head.add(w);
     const p = new THREE.Mesh(new THREE.SphereGeometry(s * 0.5, 10, 6), lam(iris)); p.position.set(0, 0, s * 0.75); w.add(p);
+    head.userData.eyes.push(w);
   }
 }
 function buildCharacter(seat, i) {
@@ -122,6 +124,9 @@ function buildCharacter(seat, i) {
   const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.38), legMat); thigh.position.set(0, 0.54, 0.14); g.add(thigh);
   const shin = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.42, 0.12), legMat); shin.position.set(0, 0.27, 0.31); g.add(shin);
   head.position.y = 1.13; g.add(head);
+  // Hands rest on the lap; they come together to applaud
+  const handMat = seat.variant === 'robots' ? lam(0x77808d) : seat.variant === 'penguin' ? lam(0x1f2430) : seat.variant === 'vampire' ? lam(skin) : lam(skin.clone().offsetHSL(0, 0, -0.04));
+  parts.hands = [-1, 1].map((s) => { const h = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), handMat); h.position.set(s * 0.13, 0.6, 0.2); g.add(h); return h; });
   switch (seat.variant) {
     case 'alien': { // round visitor with antennae and one to three eyes
       const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 12), parts.bodyMat); body.scale.set(1, 1.3, 0.95); body.position.y = 0.74; g.add(body);
@@ -160,11 +165,25 @@ function buildCharacter(seat, i) {
         for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.09, 4), lam(skin)); ear.position.set(s * 0.08, 0.13, 0); ear.rotation.z = -s * 0.25; head.add(ear); }
         addEyes(head, 2, 0.12, 0.02, 0.022, 0x111111, 0xb7f171);
         const nose = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), lam(0xff8fa3)); nose.position.set(0, -0.025, 0.138); head.add(nose);
+        const tail = new THREE.Group(); tail.position.set(0.16, 0.55, -0.12); g.add(tail);
+        const t = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.42, 8), lam(skin)); t.position.y = 0.21; tail.add(t);
+        tail.rotation.z = -0.35; parts.tail = tail;
       } else {
         for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), lam(skin)); ear.position.set(s * 0.1, 0.11, 0); head.add(ear); }
         const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), lam(0xe7c9a4)); muzzle.scale.set(1, 0.75, 0.7); muzzle.position.set(0, -0.04, 0.115); head.add(muzzle);
         addEyes(head, 2, 0.12, 0.035, 0.018);
       }
+      break;
+    }
+    case 'vampire': { // pale and very polite: slicked hair with a widow's peak, red eyes, little fangs, high-collared cape
+      const cape = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.26, 0.58, 16), parts.bodyMat); cape.position.y = 0.72; g.add(cape);
+      const vest = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.4, 0.02), lam(0xa3172f)); vest.position.set(0, 0.76, 0.19); vest.rotation.x = -0.12; g.add(vest);
+      for (const s of [-1, 1]) { const collar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.02), lam(0xa3172f)); collar.position.set(s * 0.13, 1.06, -0.06); collar.rotation.set(-0.2, s * 0.5, s * 0.35); g.add(collar); }
+      const h = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 14), lam(skin)); h.scale.set(0.95, 1.08, 1); head.add(h);
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.137, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2.3), lam(0x141018)); hair.rotation.x = -0.3; head.add(hair);
+      const peak = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.07, 4), lam(0x141018)); peak.rotation.x = Math.PI; peak.position.set(0, 0.075, 0.115); head.add(peak);
+      addEyes(head, 2, 0.112, 0.02, 0.017, 0xb3122a);
+      for (const x of [-0.025, 0.025]) { const fang = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.03, 6), lam(0xffffff)); fang.rotation.x = Math.PI; fang.position.set(x, -0.065, 0.11); head.add(fang); }
       break;
     }
     case 'monsters': { // round, fuzzy-coloured, little horns, one big eye and a grin
@@ -193,7 +212,8 @@ function buildAudience(n, type) {
     p.g.position.copy(pos);
     p.g.lookAt(0, pos.y, 0.4); // face the speaker
     hall.add(p.g);
-    avatars.push({ group: p.g, head: p.head, bodyMat: p.bodyMat, shirt: p.shirt, blink: p.blink, phase: Math.random() * 6, nodUntil: 0, distracted: false });
+    avatars.push({ group: p.g, head: p.head, bodyMat: p.bodyMat, shirt: p.shirt, blink: p.blink, hands: p.hands, tail: p.tail, eyes: p.head.userData.eyes || [],
+      baseRot: p.g.rotation.clone(), phase: Math.random() * 6, nodUntil: 0, distracted: false, gesture: '', applaud: false, blinking: false, yaw: 0, roll: 0, pitch: 0, lean: 0 });
   });
 }
 function syncAudience(el, now) {
@@ -205,19 +225,44 @@ function syncAudience(el, now) {
   avatars.forEach((a, i) => {
     const p = people[i]; if (!p) return;
     a.distracted = p.classList.contains('distracted');
+    a.gesture = ['g-left', 'g-right', 'g-tilt', 'g-fidget', 'g-whisper-l', 'g-whisper-r', 'g-lean'].find((c) => p.classList.contains(c)) || '';
+    a.applaud = p.classList.contains('applaud');
+    a.blinking = p.classList.contains('blink');
     if (p.classList.contains('nod') && !a.wasNod) a.nodUntil = now + 1200;
     a.wasNod = p.classList.contains('nod');
     a.bodyMat.color.copy(a.distracted ? a.shirt.clone().lerp(grey, 0.7) : a.shirt);
   });
 }
 function animateAudience(now) {
-  const still = reduced();
+  const level = App.audience.motionLevel ? App.audience.motionLevel() : (reduced() ? 'still' : 'lively');
+  const still = level === 'still', k = still ? 1 : 0.12; // ease towards each pose
   for (const a of avatars) {
+    // Target pose from the shared gesture (set by audience.js) or distraction
+    let yaw = 0, roll = 0, pitch = 0, lean = 0, sway = 0;
+    if (a.distracted) { pitch = 0.55; yaw = 0.6; }
+    else switch (a.gesture) {
+      case 'g-left': yaw = 0.55; break;
+      case 'g-right': yaw = -0.55; break;
+      case 'g-tilt': roll = 0.3; break;
+      case 'g-lean': lean = 0.12; break;
+      case 'g-whisper-l': yaw = 0.7; roll = 0.12; lean = 0.05; sway = 0.12; break;
+      case 'g-whisper-r': yaw = -0.7; roll = -0.12; lean = 0.05; sway = -0.12; break;
+      case 'g-fidget': sway = Math.sin(now / 70) * 0.06; break;
+    }
+    a.yaw += (yaw - a.yaw) * k; a.roll += (roll - a.roll) * k; a.pitch += (pitch - a.pitch) * k; a.lean += (lean - a.lean) * k;
     const nod = now < a.nodUntil ? Math.sin((a.nodUntil - now) / 120) * 0.25 : 0;
-    a.head.rotation.x = (a.distracted ? 0.55 : 0) + nod;
-    a.head.rotation.y = a.distracted ? 0.6 : 0;
-    // Seats stay fixed (comfort); only heads move a little.
-    if (!still) a.head.position.y = 1.13 + Math.sin(now / 1400 + a.phase) * 0.006;
+    a.head.rotation.set(a.pitch + nod, a.yaw, a.roll);
+    // Body: lean forward / towards a neighbour, and gentle breathing (seats stay fixed for comfort)
+    a.group.rotation.set(a.baseRot.x - a.lean, a.baseRot.y, a.baseRot.z + sway * (still ? 0 : 1));
+    const breath = still ? 0 : Math.sin(now / (level === 'lively' ? 1000 : 1300) + a.phase) * (level === 'lively' ? 0.012 : 0.008);
+    a.head.position.y = 1.13 + breath;
+    for (const e of a.eyes) e.scale.y = a.blinking ? 0.12 : 1;
+    if (a.tail && !still) a.tail.rotation.z = -0.35 + Math.sin(now / (level === 'lively' ? 380 : 700) + a.phase) * 0.35;
+    // Applause: hands up together, clapping
+    if (a.hands) {
+      const clap = a.applaud && !still, open = clap ? 0.05 + Math.abs(Math.sin(now / 55 + a.phase)) * 0.06 : 0.13;
+      a.hands.forEach((h, i) => { const s = i ? 1 : -1; h.position.set(s * open, clap ? 0.9 : 0.6, clap ? 0.24 : 0.2); });
+    }
     if (a.blink) a.blink.visible = still || a.distracted ? true : Math.floor(now / 800 + a.phase) % 2 === 0;
     if (a.blink) a.blink.material.emissive.setHex(a.distracted ? 0xffb13b : 0xff5d5d);
   }
@@ -251,16 +296,8 @@ function drawBoard(c, layout, m, hover, opts = {}) {
   rr(c, 0, 0, W, H, 40, '#132033');
   c.strokeStyle = '#2f4560'; c.lineWidth = 5; c.beginPath(); c.roundRect(3, 3, W - 6, H - 6, 38); c.stroke();
 
-  // Header: activity name, chips, and the Settings button (not in VR, where there is no page to go to)
-  let right = W - pad;
-  if (!opts.vr) {
-    c.font = font(30, 750); const sw = c.measureText('⚙  Settings').width + 50;
-    const hot = hover === 'settings';
-    rr(c, right - sw, 34, sw, 60, 30, hot ? '#36507a' : '#24344c');
-    text('⚙  Settings', right - sw / 2, 64, 30, '#e9edf7', 750, 'center');
-    regions.push({ id: 'settings', x: right - sw, y: 34, w: sw, h: 60 });
-    right -= sw + 16;
-  }
+  // Header: activity name and chips (⚙ Settings is a page button in the bottom-right corner)
+  const right = W - pad;
   text(m.title.toUpperCase(), pad, 64, 30, '#79ddb8', 800, 'left', tall ? right - pad - 10 : 560);
   const chipY = tall ? 130 : 64;
   let cx = tall ? pad : right;
@@ -457,7 +494,7 @@ function fixedFrame() {
 /* The board hangs from the camera, so it stays anchored to the bottom of the screen whatever the camera does.
    It is built at distance 1 for a view half-height of 1, then x and y are scaled by tan(fov/2): same place on screen at any fov.
    Its bottom edge spans the screen; it tilts back like a lectern top, so its top edge is narrower. */
-function layoutBoard() {
+function layoutBoard(pxW = 1000, pxH = 800) {
   const layout = camera.aspect < 0.95 ? 'tall' : 'wide';
   if (!board || boardLayout !== layout) {
     if (board) { board.rig.remove(board.pivot); board.tex.dispose(); }
@@ -482,7 +519,10 @@ function layoutBoard() {
     if ((top + 1) / 2 <= maxShare) break;
     w *= 0.97;
   }
-  board.pivot.position.set(0, -1.01, -1); board.pivot.rotation.x = -tilt;
+  // Keep the bottom-right corner clear for the ⚙ Settings button: if the board's bottom edge reaches it, raise the board.
+  const halfW = w / 2 / camera.aspect, gapPx = (1 - halfW) * pxW / 2, lift = gapPx < 170 ? (64 / pxH) * 2 : 0;
+  board.pivot.position.set(0, -1.01 + lift, -1); board.pivot.rotation.x = -tilt;
+  top = (-1 + lift + w * board.ratio * Math.cos(tilt)) / (1 + w * board.ratio * Math.sin(tilt));
   board.mesh.scale.set(w, w, 1); board.mesh.position.set(0, (w * board.ratio) / 2, 0);
   boardTopNdc = top;
   board.rig.visible = true;
@@ -501,7 +541,7 @@ function fitFixed() {
   if (!fixedHost) return;
   const w = fixedHost.clientWidth || 1, h = fixedHost.clientHeight || 1;
   camera.aspect = w / h;
-  layoutBoard();
+  layoutBoard(w, h);
   const floor = boardTopNdc + 0.05; // nobody sits behind the board
   const pts = framingPoints();
   const centre = pts.reduce((acc, p) => acc.add(p), new THREE.Vector3()).multiplyScalar(1 / pts.length);

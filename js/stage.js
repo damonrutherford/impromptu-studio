@@ -68,8 +68,9 @@
       m.cue = txt('live-cue') || txt('live-caption');
       if (result) {
         const v = (id) => $(id)?.querySelector('strong')?.textContent || '—';
-        m.extra = `First word ${v('m-first')} · Pauses ${v('m-pauses')} · Time ${v('m-time')}`;
-        m.cue = 'Full feedback and coaching: ⚙ Settings';
+        const conf = $('confidence-meter')?.querySelector('.confidence-score')?.firstChild?.textContent;
+        m.extra = (conf ? `Confidence ${conf}/100 · ` : '') + `First word ${v('m-first')} · Pauses ${v('m-pauses')} · Time ${v('m-time')}`;
+        m.cue = 'Recording, grades and AI feedback: ⚙ Settings';
       }
       m.settings = [['category', 'Category'], ['difficulty', 'Difficulty'], ['duration', 'Speaking time'], ['prep', 'Preparation'], ['imp-audience-size', 'Audience']]
         .map(([id, label]) => cellFromSelect($(id), label, !m.running)).filter(Boolean);
@@ -102,8 +103,9 @@
       m.actions = [act('go', '▶  ' + (clean(txt('between-go')) || 'Next round'), $('between-go'), usable($('between-go')), 'go'), act('end', '■  End session', $('between-end'), usable($('between-end')), 'stop')];
       [m.primary, m.secondary] = m.actions;
     } else if (visible($('drill-result-view'))) {
-      m.chips = [txt('drill-result-name')].filter(Boolean); m.big = txt('drill-points'); m.prompt = txt('drill-headline'); m.extra = txt('drill-points-label');
-      m.cue = 'Full results: ⚙ Settings';
+      m.chips = [txt('drill-result-name')].filter(Boolean); m.big = txt('drill-points'); m.prompt = txt('drill-headline');
+      m.extra = [txt('drill-points-label'), txt('drill-confidence')].filter(Boolean).join(' · ');
+      m.cue = 'Recording, grades and AI feedback: ⚙ Settings';
       m.actions = [act('again', '↻  Play again', $('drill-again'), usable($('drill-again')), 'go'), act('back', 'Back to start', $('drill-back'), usable($('drill-back')), 'plain')];
       [m.primary, m.secondary] = m.actions;
     } else {
@@ -155,8 +157,7 @@
       </div>
       <div class="stage-desk">
         <div class="desk-inner">
-          <div class="desk-head"><span class="stage-title"></span><span class="stage-chips"></span><span class="stage-buzz"></span>
-            <button class="desk-settings" id="stage-exit" type="button" title="Set-up, structures, results and all options (Esc)">⚙ Settings</button></div>
+          <div class="desk-head"><span class="stage-title"></span><span class="stage-chips"></span><span class="stage-buzz"></span></div>
           <div class="stage-big hidden"></div>
           <div class="stage-prompt" aria-live="polite"></div>
           <div class="stage-extra"></div>
@@ -168,12 +169,14 @@
           <div class="desk-cells"></div>
           <div class="stage-actions"></div>
         </div>
-      </div>`;
+      </div>
+      <button class="stage-corner" id="stage-exit" type="button" title="Set-up, structures, library, progress and full results (Esc)">⚙ Settings</button>`;
     document.body.append(el);
     reopen = document.createElement('button');
     reopen.id = 'stage-reopen';
     reopen.className = 'primary hidden';
-    reopen.textContent = '🎭 Back to the theatre';
+    reopen.textContent = '👥 Audience';
+    reopen.title = 'Back to the theatre and your audience';
     document.body.append(reopen);
     $('stage-exit').onclick = () => press('settings');
     $('stage-vr').onclick = () => press('vr');

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Impromptu Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2357ca9c'/%3E%3Cpath d='M16 7a4 4 0 0 0-4 4v5a4 4 0 0 0 8 0v-5a4 4 0 0 0-4-4Zm-7 9a7 7 0 0 0 14 0M16 23v3' stroke='%2308251b' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<script src="js/theme-init.js?v=5.6.0"></script>
-<link rel="stylesheet" href="css/app.css?v=5.6.0">
+<script src="js/theme-init.js?v=5.7.0"></script>
+<link rel="stylesheet" href="css/app.css?v=5.7.0">
 </head>
 <body>
 <div class="shell">
@@ -86,6 +86,7 @@
         <section class="panel hidden" id="result-panel">
           <h2>Your result <span id="attempt-label" class="muted tiny"></span></h2>
           <div id="finish-verdict" class="chips"></div>
+          <div id="confidence-meter"></div>
           <div class="metrics">
             <div class="metric" id="m-first"><strong>—</strong><span>Time to first word</span></div>
             <div class="metric" id="m-time"><strong>—</strong><span>Speaking time</span></div>
@@ -125,6 +126,7 @@
           <div class="audience-pickers">
             <label><span class="label">Audience</span><select id="imp-audience-type" data-audience-pref="audienceType"></select></label>
             <label><span class="label">Size</span><select id="imp-audience-size" data-audience-pref="audience"><option value="0">No audience</option><option value="6">Small</option><option value="15">Large</option><option value="15c">Distracted</option></select></label>
+            <label><span class="label">Movement</span><select id="imp-audience-motion" data-audience-pref="audienceMotion"><option value="lively">Lively</option><option value="subtle">Subtle</option></select></label>
           </div>
           <p class="muted tiny">With recording on, the audience reacts to what you actually do: listeners drift when you pause for a long time and nod when you keep going. This is a simple simulation, not real people.</p>
         </section>
@@ -199,6 +201,28 @@
             <h3 id="drill-headline"></h3>
             <div id="drill-rounds-table"></div>
             <ul class="list" id="drill-details" style="text-align:left;display:inline-block"></ul>
+            <div id="drill-confidence" class="muted"></div>
+            <div id="drill-review" class="drill-review hidden">
+              <h3>Review your answers</h3>
+              <p class="muted tiny">Every answer has its own recording, grades and Speaking confidence. Pick one to review, transcribe or get AI feedback on it.</p>
+              <label class="review-pick"><span class="label">Answer</span><select id="drill-review-pick"></select></label>
+              <p class="review-prompt" id="drill-review-prompt"></p>
+              <div id="drill-review-meter"></div>
+              <div class="metrics" id="drill-review-metrics"></div>
+              <audio id="drill-playback" controls class="hidden"></audio>
+              <a id="drill-save-audio" class="hidden tiny" download>Download audio recording</a>
+              <label class="label" for="drill-review-transcript">What you said</label>
+              <textarea id="drill-review-transcript" class="transcript" placeholder="Live captions appear here if your browser supports them. You can also transcribe the recording with AI, or type what you said."></textarea>
+              <div class="controls">
+                <button class="secondary" id="drill-transcribe" disabled>Transcribe with AI</button>
+                <button class="secondary" id="drill-coach" disabled>Get AI coaching</button>
+                <button class="secondary" id="drill-rewrite" disabled>Show a better version</button>
+                <button class="secondary" id="drill-example" disabled>Show an AI example</button>
+              </div>
+              <div id="drill-coach-output" class="info hidden" aria-live="polite"></div>
+              <div id="drill-rewrite-output" class="info hidden" aria-live="polite"></div>
+              <div id="drill-example-output" class="info hidden" aria-live="polite"></div>
+            </div>
             <div id="drill-transcript-wrap" class="hidden" style="text-align:left">
               <label class="label" for="drill-transcript">What you said in the last round (edit or type, then re-score)</label>
               <textarea id="drill-transcript" class="transcript"></textarea>
@@ -215,6 +239,7 @@
           <div id="drill-audience-caption" class="muted tiny"></div>
           <div id="drill-react-message" aria-live="polite"></div>
           <label class="audience-picker"><span class="label">Audience</span><select id="drill-audience-type" data-audience-pref="audienceType"></select></label>
+          <label class="audience-picker"><span class="label">Movement</span><select id="drill-audience-motion" data-audience-pref="audienceMotion"><option value="lively">Lively</option><option value="subtle">Subtle</option></select></label>
           <label class="audience-picker"><span class="label">Size</span><select id="drill-audience-select"><option value="0">No audience</option><option value="6">Small audience</option><option value="15">Large audience</option><option value="15c">Distracted audience</option></select></label>
           <p class="muted tiny">The audience reacts to what you actually do: listeners drift when you pause for a long time and nod when you keep going. This is a simple simulation, not real people.</p>
         </section>
@@ -241,6 +266,15 @@
     <div class="theme-row" id="drill-library-add-row">
       <input id="drill-library-add" type="text" maxlength="160" autocomplete="off">
       <button class="secondary" id="drill-library-add-btn">Add</button>
+    </div>
+    <div class="theme-gen" id="drill-theme-row">
+      <label class="label" for="drill-theme-input" id="drill-theme-label">Add from a theme (AI)</label>
+      <div class="theme-row">
+        <input id="drill-theme-input" type="text" maxlength="80" placeholder="e.g. job interviews, travel, the ocean" autocomplete="off">
+        <select id="drill-theme-count" aria-label="How many to add"><option value="5">5</option><option value="8" selected>8</option><option value="12">12</option></select>
+        <button class="secondary" id="drill-theme-generate" disabled>Generate</button>
+      </div>
+      <div class="note" id="drill-theme-status"></div>
     </div>
     <div class="settings" style="margin-top:10px">
       <label><span class="label">Search</span><input id="drill-library-search" type="text" placeholder="Search"></label>
@@ -290,7 +324,7 @@
     <p class="muted tiny">Settings you will rarely change. Saved on this device. Category, difficulty, timing and rounds stay on the Play screen.</p>
     <div class="setting-group"><h3>Practice</h3>
       <div class="settings">
-        <label><span class="label">Audience type</span><select id="settings-audience-type" data-audience-pref="audienceType"></select></label><label><span class="label">Audience size</span><select id="audience"><option value="0">No audience</option><option value="6">Small audience</option><option value="15">Large audience</option><option value="15c">Distracted audience</option></select></label>
+        <label><span class="label">Audience type</span><select id="settings-audience-type" data-audience-pref="audienceType"></select></label><label><span class="label">Audience movement</span><select id="settings-audience-motion" data-audience-pref="audienceMotion"><option value="lively">Lively</option><option value="subtle">Subtle</option></select></label><label><span class="label">Audience size</span><select id="audience"><option value="0">No audience</option><option value="6">Small audience</option><option value="15">Large audience</option><option value="15c">Distracted audience</option></select></label>
         <label><span class="label">Question selection</span><select id="selection"><option value="new">Prefer unseen questions</option><option value="any">Fully random</option></select></label>
         <label><span class="label">Clock direction</span><select id="timer-direction"><option value="down">Count down</option><option value="up">Count up</option></select></label>
       </div>
@@ -339,7 +373,7 @@
       <div class="controls"><a id="usage-dashboard" target="_blank" rel="noopener noreferrer">Open your provider's usage dashboard ↗</a><button class="secondary" id="usage-reset">Reset usage counter</button></div>
     </div>
     <div class="setting-group"><h3>Theatre view</h3>
-      <label class="setting-check"><input id="auto-stage" type="checkbox"><span>Open Play screens in the theatre<br><span class="muted tiny">Every activity opens on a stage in front of your audience, with the information board along the bottom. Press <b>⚙ Settings</b> (or Esc) for set-up, structures and full results; <b>🎭 Back to the theatre</b> returns you.</span></span></label>
+      <label class="setting-check"><input id="auto-stage" type="checkbox"><span>Open Play screens in the theatre<br><span class="muted tiny">Every activity opens on a stage in front of your audience, with the information board along the bottom. Press <b>⚙ Settings</b> (or Esc) for set-up, structures and full results; the <b>👥 Audience</b> button (same corner) takes you back.</span></span></label>
     </div>
     <div class="setting-group"><h3>VR compatibility</h3>
       <p class="muted tiny">On a VR headset (for example Meta Quest Browser), open any Play screen and press <b>🥽 Enter VR</b>. You stand on a stage facing a 3D audience, with the topic, clock and timing light in front of you. <b>Trigger</b> does the main action (Start, Finish, Next round) and <b>grip</b> does the second one (New question, Stop). Hand-tracking pinch works as the trigger. On computers and phones, practice uses the 2D audience view instead. VR needs the app to be served over HTTPS (or localhost).</p>
@@ -352,24 +386,25 @@
   <div class="foot" id="foot"></div>
 </div>
 <div id="toast" role="status"></div>
-<script src="js/config.js?v=5.6.0"></script>
-<script src="data/topics.js?v=5.6.0"></script>
-<script src="js/timing.js?v=5.6.0"></script>
-<script src="js/analysis.js?v=5.6.0"></script>
-<script src="js/text.js?v=5.6.0"></script>
-<script src="js/history.js?v=5.6.0"></script>
-<script src="js/structures.js?v=5.6.0"></script>
-<script src="js/drills-data.js?v=5.6.0"></script>
-<script src="js/usage.js?v=5.6.0"></script>
-<script src="js/custom-topics.js?v=5.6.0"></script>
-<script src="js/libraries.js?v=5.6.0"></script>
-<script src="js/ui.js?v=5.6.0"></script>
-<script src="js/audio.js?v=5.6.0"></script>
-<script src="js/ai.js?v=5.6.0"></script>
-<script src="js/audience.js?v=5.6.0"></script>
-<script src="js/practice.js?v=5.6.0"></script>
-<script src="js/drills.js?v=5.6.0"></script>
-<script src="js/stage.js?v=5.6.0"></script>
-<script src="js/app.js?v=5.6.0"></script>
+<script src="js/config.js?v=5.7.0"></script>
+<script src="data/topics.js?v=5.7.0"></script>
+<script src="js/timing.js?v=5.7.0"></script>
+<script src="js/analysis.js?v=5.7.0"></script>
+<script src="js/text.js?v=5.7.0"></script>
+<script src="js/feedback.js?v=5.7.0"></script>
+<script src="js/history.js?v=5.7.0"></script>
+<script src="js/structures.js?v=5.7.0"></script>
+<script src="js/drills-data.js?v=5.7.0"></script>
+<script src="js/usage.js?v=5.7.0"></script>
+<script src="js/custom-topics.js?v=5.7.0"></script>
+<script src="js/libraries.js?v=5.7.0"></script>
+<script src="js/ui.js?v=5.7.0"></script>
+<script src="js/audio.js?v=5.7.0"></script>
+<script src="js/ai.js?v=5.7.0"></script>
+<script src="js/audience.js?v=5.7.0"></script>
+<script src="js/practice.js?v=5.7.0"></script>
+<script src="js/drills.js?v=5.7.0"></script>
+<script src="js/stage.js?v=5.7.0"></script>
+<script src="js/app.js?v=5.7.0"></script>
 </body>
 </html>

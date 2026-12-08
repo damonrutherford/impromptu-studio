@@ -243,7 +243,9 @@
     App.audio.beep('go');
     phase('speaking', D.stage.speakSec);
     $('drill-done').classList.toggle('hidden', !D.stage.canFinishEarly);
-    const wantsCaptions = prefs.get('browserSpeech') && (D.stage.needsTranscript || D.live.buzzOnFiller);
+    // Every answer is recorded (if "Record and measure my speech" is on) and captioned, so it can be reviewed.
+    if (prefs.get('autoRecord') && D.mic && App.audio.Mic.canRecord()) D.stage.recording = D.mic.startRecording();
+    const wantsCaptions = prefs.get('browserSpeech');
     if (wantsCaptions && App.audio.Captions.supported()) {
       let lastDefinite = 0;
       D.captions = new App.audio.Captions((final, interim) => {
@@ -314,6 +316,8 @@
     if (D.phase === 'speaking') D.stage.elapsedMs = Math.min(D.stage.speakSec * 1000, Date.now() - D.started);
     if (D.captions) { D.stage.transcript = D.captions.stop() || D.stage.transcript; D.captions = null; }
     D.stage.audio = analysis.analyseLevels(D.levels, { frameMs: CFG.frameMs, pauseMs: CFG.pauseMs, minRms: CFG.minRms });
+    if (D.stage.recording) { const st = D.stage; st.recording = false; st.blobReady = D.mic.stopRecording().then((b) => (st.blob = b)); }
+    D.stage.confidence = answerConfidence(D.stage)?.score ?? null;
     D.results.push(D.stage);
     if (D.idx < D.stages.length - 1) {
       if (D.stage.gapSec) phase('gap', D.stage.gapSec); else { D.idx++; runStage(); }
@@ -333,6 +337,8 @@
       id: r.entryId, type: 'drill', drillId: r.drillId, name: r.def.name, date: r.date, points: r.score.points, headline: r.score.headline,
       sessionId: S.id, round: r.round, rounds: S.total, via: S.roulette || S.viaSpin ? 'roulette' : undefined,
       prompts: r.results.map((x) => x.prompt), transcript: r.results.map((x) => x.transcript).join(' ').trim(),
+      answers: r.results.map((x) => ({ prompt: x.prompt, confidence: x.confidence ?? null, ai: x.ai?.overall ?? null })),
+      confidence: avgConfidence(r.results),
       audio: { firstSpeechMs: r.score.latencyMs ?? r.results[0].audio.firstSpeechMs, pauseCount: r.results.reduce((a, x) => a + x.audio.pauseCount, 0) }
     });
   }
@@ -340,6 +346,7 @@
   function endRound() {
     const S = D.session, R = D.round;
     const score = R.def.score(D.results, text, R.params);
+    audience.applaud();
     const r = { round: S.round, drillId: R.drillId, def: R.def, params: R.params, results: D.results, score, date: new Date().toISOString(), entryId: S.id * 100 + S.round };
     S.rounds.push(r);
     saveRound(r);
@@ -401,6 +408,9 @@
     $('drill-rounds-table').innerHTML = multi ? '<table class="compare"><thead><tr><th>Round</th>' + (S.roulette ? '<th>Drill</th>' : '') + '<th>Points</th><th>First word</th></tr></thead><tbody>'
       + S.rounds.map((r) => `<tr><td>${r.round}</td>${S.roulette ? `<td>${App.icons[r.drillId]} ${esc(r.def.name)}</td>` : ''}<td class="${r.score.points === sum.best ? 'better' : ''}">${r.score.points}</td><td>${s1(r.score.latencyMs)}</td></tr>`).join('') + '</tbody></table>' : '';
     $('drill-details').innerHTML = (multi ? `<li><b>Last round${S.roulette ? ' (' + esc(last.def.name) + ')' : ''}:</b> ${esc(last.score.headline)}</li>` : '') + last.score.details.map((d) => '<li>' + esc(d) + '</li>').join('');
+    const c = avgConfidence(last.results);
+    $('drill-confidence').innerHTML = c == null ? '' : `Speaking confidence <b>${c}</b>/100${last.results.length > 1 ? ' (average of this round’s answers)' : ''}`;
+    renderReview();
     const needs = last.results.some((r) => r.needsTranscript);
     $('drill-transcript-wrap').classList.toggle('hidden', !needs);
     if (needs) $('drill-transcript').value = last.results.map((r) => r.transcript).join(' ').trim();
@@ -424,12 +434,168 @@
     else { abortSession(); toast('Stopped — nothing saved'); }
   }
 
+  /* ---------- Per-answer review: recording, grades, confidence and AI feedback ---------- */
+  function answerMetrics(st) {
+    const au = st.audio, tx = st.transcript || '', words = text.words(tx).length, f = text.fillers(tx);
+    const elapsedS = Math.round((st.elapsedMs || 0) / 1000);
+    const spanS = au?.speechSpanMs ? au.speechSpanMs / 1000 : elapsedS;
+    return { firstSpeechMs: au ? au.firstSpeechMs : undefined, pauseCount: au?.pauseCount, longestPauseMs: au?.longestPauseMs, speechSpanMs: au?.speechSpanMs,
+      elapsedS, onTime: st.signals && !st.canFinishEarly ? null : st.signals ? elapsedS >= st.signals.green : null,
+      words, wpm: words && spanS ? text.wpm(words, spanS) : null, fillers: f.definite, possibleFillers: f.possible };
+  }
+  const answerConfidence = (st) => App.feedback.confidence(answerMetrics(st));
+  function avgConfidence(results) {
+    const v = results.map((x) => x.confidence).filter((x) => x != null);
+    return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null;
+  }
+  /** What the drill asks for, so AI feedback judges the answer as that exercise. */
+  function activityOf(r, st) {
+    const d = r.def;
+    let t = `${d.name} drill (${d.skill}): ${d.summary}`;
+    if (st.keyMessage) t += ` Bridge to the key message: "${st.keyMessage}".`;
+    if (st.side) t += ` Argue ${st.side === 'for' ? 'FOR' : 'AGAINST'} only.`;
+    if (st.targets) t += ` Use these words: ${st.targets.join(', ')}.`;
+    t += ` Time limit about ${st.speakSec} seconds.`;
+    return t.slice(0, 300);
+  }
+  const reviewList = () => (D.session ? D.session.rounds.flatMap((r) => r.results.map((st, i) => ({ r, st, i }))) : []);
+  function renderReview() {
+    const list = reviewList(), S = D.session;
+    $('drill-review').classList.toggle('hidden', !list.length);
+    if (!list.length) return;
+    const multiRound = S.rounds.length > 1;
+    $('drill-review-pick').innerHTML = list.map(({ r, st, i }, k) => {
+      const c = st.confidence != null ? ` · confidence ${st.confidence}` : '';
+      const where = (multiRound ? `Round ${r.round} · ` : '') + (r.results.length > 1 ? `${i + 1}. ` : '');
+      return `<option value="${k}">${esc(where + st.prompt.slice(0, 70) + (st.prompt.length > 70 ? '…' : '') + c)}</option>`;
+    }).join('');
+    // Start on the first answer of the last round
+    const last = S.rounds[S.rounds.length - 1];
+    D.reviewSel = list.findIndex((x) => x.r === last);
+    $('drill-review-pick').value = String(D.reviewSel);
+    renderAnswer();
+  }
+  const current = () => reviewList()[D.reviewSel] || null;
+  function renderAnswerGrades() {
+    const cur = current(); if (!cur) return;
+    const conf = answerConfidence(cur.st);
+    cur.st.confidence = conf ? conf.score : null;
+    $('drill-review-meter').innerHTML = App.feedback.meterHTML(conf);
+    $('drill-review-metrics').innerHTML = App.feedback.tilesHTML(answerMetrics(cur.st));
+  }
+  async function renderAnswer() {
+    const cur = current(); if (!cur) return;
+    const { st } = cur;
+    $('drill-review-prompt').textContent = st.prompt + (st.keyMessage ? ` → bridge to “${st.keyMessage}”` : st.side ? ` (argue ${st.side === 'for' ? 'for' : 'against'})` : st.targets ? ` (words: ${st.targets.join(', ')})` : '');
+    $('drill-review-transcript').value = st.transcript || '';
+    renderAnswerGrades();
+    for (const [id, key, html] of [['drill-coach-output', 'ai', (d) => App.feedback.coachHTML(d)], ['drill-rewrite-output', 'rewrite', (d) => App.feedback.rewriteHTML(d.from, d, text, 'drill-rewrite')], ['drill-example-output', 'example', (d) => `<b>An AI example answer</b><p style="white-space:pre-line">${esc(d.example)}</p><p class="note">One possible answer, written by AI. Use it for ideas, then try again in your own words.</p>`]]) {
+      const out = $(id);
+      out.classList.toggle('hidden', !st[key]);
+      out.innerHTML = st[key] ? html(st[key]) : '';
+    }
+    if (st.rewrite) App.feedback.wireRewrite('drill-rewrite');
+    const pb = $('drill-playback'), link = $('drill-save-audio');
+    if (D.recUrl) { URL.revokeObjectURL(D.recUrl); D.recUrl = null; }
+    if (!st.blob && st.blobReady) await st.blobReady;
+    if (current()?.st !== st) return; // another answer was picked while the recording finished
+    if (st.blob) {
+      D.recUrl = URL.createObjectURL(st.blob);
+      pb.src = D.recUrl; pb.classList.remove('hidden');
+      link.href = D.recUrl; link.download = `${cur.r.def.name.replace(/\W+/g, '-').toLowerCase()}-answer-${Date.now()}${st.blob.type.includes('mp4') ? '.m4a' : '.webm'}`; link.classList.remove('hidden');
+    } else { pb.removeAttribute('src'); pb.classList.add('hidden'); link.classList.add('hidden'); }
+    updateAI();
+  }
+  function updateAI() {
+    const cur = current(), on = App.ai.available;
+    const why = on ? '' : (App.ai.serverRunning ? 'Add your own API key in Settings, or start the server with OPENAI_API_KEY, to enable AI features.' : 'Run the app with "node server.js" to enable AI features (see README).');
+    $('drill-transcribe').disabled = !(on && cur?.st.blob);
+    for (const id of ['drill-coach', 'drill-rewrite', 'drill-example', 'drill-theme-generate']) { $(id).disabled = !on; $(id).title = why; }
+    $('drill-transcribe').title = why || (cur?.st.blob ? '' : 'Turn on “Record and measure my speech” to record your answers.');
+    const st = $('drill-theme-status');
+    if (!on) st.textContent = 'AI is not available: ' + why;
+    else if (st.dataset.state !== 'msg') st.textContent = 'New items are added to this library and marked “Mine”.';
+  }
+  function saveAnswerRound(cur) { saveRound(cur.r); }
+  async function aiTask(btn, label, busy, outId, work) {
+    const b = $(btn), out = $(outId);
+    b.disabled = true; b.textContent = busy;
+    out.classList.remove('hidden'); out.textContent = busy;
+    try { await work(out); } catch (e) { out.textContent = 'Could not complete this: ' + e.message; }
+    finally { b.textContent = label; updateAI(); }
+  }
+  function readTranscript(cur) { cur.st.transcript = $('drill-review-transcript').value; return cur.st.transcript.trim(); }
+  async function transcribeAnswer() {
+    const cur = current(); if (!cur?.st.blob) return;
+    await aiTask('drill-transcribe', 'Transcribe with AI', 'Transcribing…', 'drill-coach-output', async (out) => {
+      const t = await App.ai.transcribe(cur.st.blob, Math.round((cur.st.elapsedMs || 0) / 1000));
+      cur.st.transcript = t; $('drill-review-transcript').value = t;
+      renderAnswerGrades(); saveAnswerRound(cur);
+      out.classList.toggle('hidden', !cur.st.ai); out.innerHTML = cur.st.ai ? App.feedback.coachHTML(cur.st.ai) : '';
+      toast('Transcription added');
+    });
+  }
+  async function coachAnswer() {
+    const cur = current(); if (!cur) return;
+    if (!readTranscript(cur)) return toast('Add a transcript first, or use Transcribe with AI');
+    const m = answerMetrics(cur.st);
+    await aiTask('drill-coach', 'Get AI coaching', 'Analysing…', 'drill-coach-output', async (out) => {
+      const d = await App.ai.coach({ topic: cur.st.prompt, category: cur.r.def.name, structure: 'prep', transcript: cur.st.transcript, targetSeconds: Math.max(15, cur.st.speakSec),
+        activity: activityOf(cur.r, cur.st),
+        metrics: { speakingSeconds: m.elapsedS, secondsToFirstWord: m.firstSpeechMs != null ? m.firstSpeechMs / 1000 : null, pausesOver2s: m.pauseCount ?? null, longestPauseSeconds: m.longestPauseMs != null ? m.longestPauseMs / 1000 : null, wordsPerMinute: m.wpm, fillerWords: m.fillers, finish: '' } });
+      cur.st.ai = d; out.innerHTML = App.feedback.coachHTML(d); saveAnswerRound(cur);
+    });
+  }
+  async function rewriteAnswer() {
+    const cur = current(); if (!cur) return;
+    const t = readTranscript(cur);
+    if (text.words(t).length < 8) return toast('Add a transcript of at least a sentence or two first (captions, Transcribe with AI, or type it)');
+    await aiTask('drill-rewrite', 'Show a better version', 'Rewriting…', 'drill-rewrite-output', async (out) => {
+      const d = await App.ai.rewrite({ topic: cur.st.prompt, structure: 'prep', transcript: t, targetSeconds: Math.max(15, cur.st.speakSec), activity: activityOf(cur.r, cur.st) });
+      cur.st.rewrite = { ...d, from: t };
+      out.innerHTML = App.feedback.rewriteHTML(t, d, text, 'drill-rewrite'); App.feedback.wireRewrite('drill-rewrite');
+    });
+  }
+  async function exampleAnswer() {
+    const cur = current(); if (!cur) return;
+    await aiTask('drill-example', 'Show an AI example', 'Writing an example…', 'drill-example-output', async (out) => {
+      const d = await App.ai.example({ topic: cur.st.prompt, category: cur.r.def.name, structure: 'prep', targetSeconds: Math.max(15, cur.st.speakSec), activity: activityOf(cur.r, cur.st) });
+      cur.st.example = d;
+      out.innerHTML = `<b>An AI example answer</b><p style="white-space:pre-line">${esc(d.example)}</p><p class="note">One possible answer, written by AI. Use it for ideas, then try again in your own words.</p>`;
+    });
+  }
+
+  /* ---------- AI: add library items from a theme ---------- */
+  const KIND = { questions: 'questions', topics: 'questions', statements: 'debate', words: 'words', messages: 'messages' };
+  function themeMsg(t) { $('drill-theme-status').textContent = t; $('drill-theme-status').dataset.state = 'msg'; }
+  async function generateItems() {
+    const area = D.area; if (area === 'roulette') return;
+    const theme = $('drill-theme-input').value.trim();
+    if (theme.length < 2) { $('drill-theme-input').focus(); return toast('Type a theme first, for example “job interviews”'); }
+    const def = DR.drills[area], col = def.collections.find((c) => c.id === D.libCol), count = Number($('drill-theme-count').value) || 8;
+    const b = $('drill-theme-generate');
+    b.disabled = true; b.textContent = 'Generating…'; themeMsg(`Writing ${col.noun}s about “${theme}”…`);
+    try {
+      const d = await App.ai.topics({ theme, count, difficulty: 'Mixed', kind: KIND[col.id] || 'questions' });
+      let added = 0;
+      for (const t of d.topics) if (LIB.add(store, area, col.id, t.question, baseItems(area, col.id)).ok) added++;
+      if (!added) themeMsg(`Those ${col.noun}s are already in your library. Try a different theme.`);
+      else {
+        themeMsg(`Added ${added} ${col.noun}${added === 1 ? '' : 's'} about “${theme}”. They’re marked Mine and will come up in ${def.name}.`);
+        $('drill-theme-input').value = ''; $('drill-library-filter').value = 'mine'; $('drill-library-search').value = '';
+      }
+      renderLibrary();
+    } catch (e) { themeMsg('Could not generate: ' + e.message); }
+    finally { b.textContent = 'Generate'; updateAI(); }
+  }
+
   /* ---------- Library ---------- */
   function renderLibrary() {
     const area = D.area;
     const isR = area === 'roulette';
     $('drill-library-title').textContent = isR ? 'Drills on the wheel' : 'Library';
-    for (const id of ['drill-library-add-row', 'drill-library-tabs']) $(id).classList.toggle('hidden', isR);
+    for (const id of ['drill-library-add-row', 'drill-library-tabs', 'drill-theme-row']) $(id).classList.toggle('hidden', isR);
+    updateAI();
     $('drill-library-search').closest('.settings').classList.toggle('hidden', isR);
     if (isR) {
       const inc = new Set(included());
@@ -445,6 +611,8 @@
     $('drill-library-tabs').innerHTML = def.collections.length > 1 ? def.collections.map((c) => `<button type="button" class="choice" role="tab" aria-selected="${c.id === col.id}" data-col="${c.id}">${esc(c.label)}</button>`).join('') : '';
     $('drill-library-intro').textContent = `${def.name} picks from this library. Add your own ${col.noun}s and hide any you don't want; changes are saved in this browser.`;
     $('drill-library-add').placeholder = `Add your own ${col.noun}`;
+    $('drill-theme-label').textContent = `Add ${col.noun}s from a theme (AI)`;
+    $('drill-theme-generate').textContent = 'Generate';
     const base = baseItems(area, col.id), items = LIB.list(store, area, col.id, base);
     const c = LIB.counts(store, area, col.id, base);
     const term = $('drill-library-search').value.trim().toLowerCase(), show = $('drill-library-filter').value;
@@ -481,6 +649,7 @@
     $('drill-progress-insights').innerHTML = st.rounds ? `<strong>${pl(st.rounds, 'round')}</strong> in <strong>${pl(st.sessions || st.rounds, 'session')}</strong> · best <strong>${st.best}</strong> points · <strong>${pl(st.days, 'practice day')}</strong>`
       + `<br>Average points (last 5 rounds): <strong>${f(st.recentAvg)}</strong>${st.priorAvg != null ? ` · previous 5: ${f(st.priorAvg)}` : ''}`
       + (st.recentLatency != null ? `<br>Time to first word (last 5 rounds): <strong>${f(st.recentLatency, 1)}s</strong>` : '')
+      + (st.recentConfidence != null ? `<br>Speaking confidence (last 5 rounds): <strong>${f(st.recentConfidence)}</strong>/100${st.priorConfidence != null ? ` · previous 5: ${f(st.priorConfidence)}` : ''}` : '')
       + '<br><span class="note">Points are game points for motivation, not a formal assessment.</span>' : `Play ${DR.drills[area].name} to see your progress here.`;
     // Group rounds by session
     const rounds = all.filter((x) => x.type === 'drill' && x.drillId === area);
@@ -491,7 +660,7 @@
       const avg = Math.round(rs.reduce((a, r) => a + r.points, 0) / rs.length);
       return `<div class="questionrow"><div><div class="tiny muted">${esc(new Date(rs[0].date).toLocaleString())}${rs[0].via === 'roulette' ? ' · via Roulette' : ''}</div>`
         + `<div><b>${rs.length > 1 ? `${rs.length} rounds · average ${avg}` : `${rs[0].points} points`}</b>${rs.length > 1 ? ` <span class="tiny">(${rs.map((r) => r.points).join(' · ')})</span>` : ''}</div>`
-        + `<div class="muted tiny">${esc(rs[rs.length - 1].headline || '')}</div></div><button class="secondary" data-delgroup="${k}" aria-label="Delete">✕</button></div>`;
+        + `<div class="muted tiny">${esc(rs[rs.length - 1].headline || '')}${rs.some((r) => r.confidence != null) ? ` · confidence ${rs.map((r) => r.confidence ?? '—').join(' · ')}` : ''}</div></div><button class="secondary" data-delgroup="${k}" aria-label="Delete">✕</button></div>`;
     }).join('') + clearButton();
   }
   const clearButton = () => `<div class="controls"><button class="secondary" id="drill-progress-clear">Clear ${D.area === 'roulette' ? 'Roulette' : esc(DR.drills[D.area].name)} history</button></div>`;
@@ -532,6 +701,15 @@
     $('drill-rescore').onclick = rescore;
     $('roulette-modes').onclick = (e) => { const b = e.target.closest('[data-mode]'); if (b) { D.rouletteMode = b.dataset.mode; renderIntro(); } };
     $('drill-library-add-btn').onclick = addLibItem;
+    $('drill-theme-generate').onclick = generateItems;
+    $('drill-theme-input').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); generateItems(); } };
+    $('drill-review-pick').onchange = () => { D.reviewSel = Number($('drill-review-pick').value); renderAnswer(); };
+    let typing = null;
+    $('drill-review-transcript').oninput = () => { const cur = current(); if (!cur) return; cur.st.transcript = $('drill-review-transcript').value; clearTimeout(typing); typing = setTimeout(() => { renderAnswerGrades(); saveAnswerRound(cur); }, 400); };
+    $('drill-transcribe').onclick = transcribeAnswer;
+    $('drill-coach').onclick = coachAnswer;
+    $('drill-rewrite').onclick = rewriteAnswer;
+    $('drill-example').onclick = exampleAnswer;
     $('drill-library-add').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); addLibItem(); } };
     $('drill-library-search').oninput = renderLibrary;
     $('drill-library-filter').onchange = renderLibrary;
@@ -576,5 +754,5 @@
     };
   }
 
-  App.drillsUI = { init, show, title, stop, isBusy: () => D.phase !== 'idle', renderList: () => {} };
+  App.drillsUI = { init, show, title, stop, isBusy: () => D.phase !== 'idle', renderList: () => {}, updateAI };
 })();

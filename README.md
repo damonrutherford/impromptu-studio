@@ -1,5 +1,19 @@
 # Impromptu Studio 5.1
 
+## What's new in 5.7
+
+- **AI items for every drill library.** Each drill's Library tab has *Add … from a theme (AI)*: type a theme (for example "the sea") and choose how many. The AI writes the right kind of item for the list you are viewing: questions for Rapid Fire and Bridge It, topics for No-Hesitation, debate questions for Flip Side, story words for Three-Word Story and key messages for Bridge It. New items are marked **Mine**.
+- **The same feedback in every drill, for every answer.** After a round, ⚙ Settings shows **Review your answers**. Pick any answer to see:
+  - its recording, with a download link;
+  - graded timing tiles, the same as Impromptu Studio;
+  - its Speaking confidence;
+  - what you said, with **Transcribe with AI**, **Get AI coaching**, **Show a better version** and **Show an AI example**.
+  The AI is told which drill it was (for example a 20-second Rapid Fire answer, or arguing one side), so it judges the answer as that exercise.
+- **Speaking confidence meter** (all activities, no AI needed): a 0–100 score from your measured delivery: quick start (30%), flow without long pauses (30%), steady pace (20%) and few filler words (20%). Pace and fillers need a transcript of at least 10 seconds. The score is shown on the board after each round and saved to Progress.
+- **New audiences: Vampires and Cats.** Both also appear in the Mixed party.
+- **Audiences move more.** A new **Movement** setting (in each audience panel and in App settings) offers **Lively** (glances, head tilts, fidgets, leaning in, whispering to a neighbour, nods and applause when you finish) or **Subtle** (breathing, blinks and the odd glance). Devices set to reduce motion get a still audience. The 3D theatre and VR copy the same moves.
+- **⚙ Settings** now sits in the bottom-right corner of the theatre. On the full page, **👥 Audience** in the same corner takes you back.
+
 ## What's new in 5.6
 
 - **Every Play screen opens in the theatre** on computers and phones. You're on stage in front of your audience straight away, with no separate page to set up first.
@@ -199,6 +213,7 @@ Practise impromptu speaking and train quick thinking: timed questions, measured 
 
 **Drills tab** (new): five short games built on one shared engine (`js/audience.js      shared virtual audience (Impromptu + drills)
 js/vr.js            WebXR stage for headsets (ES module, loads Three.js on demand)
+js/feedback.js      shared grading: timing tiles, Speaking confidence, AI coaching and rewrite layouts
 js/stage.js         theatre view and the shared information-board model (3D board in vr.js, 2D fallback here)
 js/three.*.js       Three.js r187 (MIT)
 js/drills-data.js`):

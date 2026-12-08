@@ -101,11 +101,13 @@
     const recent = pts.slice(0, 5), prior = pts.slice(5, 10);
     const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
     const lats = rounds.slice(0, 5).map((r) => (r.audio && typeof r.audio.firstSpeechMs === 'number' ? r.audio.firstSpeechMs / 1000 : null)).filter((x) => x != null);
+    const confs = rounds.map((r) => r.confidence).filter((n) => typeof n === 'number');
     return {
       rounds: rounds.length, sessions: sessions.length,
       best: pts.length ? Math.max(...pts) : null,
       recentAvg: mean(recent), priorAvg: mean(prior),
       recentLatency: mean(lats),
+      recentConfidence: mean(confs.slice(0, 5)), priorConfidence: mean(confs.slice(5, 10)),
       lastPlayed: rounds[0] ? rounds[0].date : null,
       days: new Set(rounds.map((r) => String(r.date).slice(0, 10))).size
     };

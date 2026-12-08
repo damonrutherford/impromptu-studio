@@ -27,9 +27,17 @@
       pause: ['A monster yawns, showing all its tiny teeth. Keep going!', 'One monster starts counting its horns. Give it an example.', 'A fuzzy monster looks for snacks under its seat. Restate your point.', 'Two monsters play rock, paper, scissors. Win them back with a story.'],
       flow: ['The monsters wave their fuzzy arms.', 'A monster grins from horn to horn.', 'A one-eyed monster gives you a big wink.', 'The monsters stomp gently in approval.'],
       resume: 'Big eyes swivel back to you. The monsters are listening.' },
+    vampires: { label: 'Vampires', noun: 'very polite vampires',
+      pause: ['A vampire checks the time: it is nearly sunrise. Pick up your next point.', 'Two vampires adjust their capes and exchange a look. Give them an example.', 'A vampire gazes at the ceiling bats. Win it back with a story.', 'One vampire stifles an enormous, fangy yawn. Restate your main point.'],
+      flow: ['The vampires applaud with a polite swish of capes.', 'A vampire leans in, utterly captivated.', 'Fangs flash in a row of delighted smiles.', 'A vampire nods slowly: “Ah, excellent.”'],
+      resume: 'Capes settle and every pale face turns back to you.' },
+    cats: { label: 'Cats', noun: 'cats',
+      pause: ['A cat starts washing its paw. Give it something interesting.', 'Two cats stare at a dust speck. Win them back with a story.', 'A cat flicks its tail impatiently. Pick up your next point.', 'One cat curls up for a nap. Restate your main point.'],
+      flow: ['Several cats purr loudly.', 'A cat’s ears swivel towards you with interest.', 'The cats blink slowly at you: a sign of approval.', 'A kitten in the front row is utterly transfixed.'],
+      resume: 'Ears prick up. The cats are with you again.' },
     mixed: { label: 'Mixed party', noun: 'guests from all over the galaxy', pause: [], flow: [], resume: 'Everyone turns back to you, antennae, ears and screens included.' }
   };
-  const MIX = ['people', 'aliens', 'robots', 'animals', 'monsters'];
+  const MIX = ['people', 'aliens', 'robots', 'vampires', 'animals', 'monsters', 'cats'];
   TYPES.mixed.pause = MIX.map((k, i) => TYPES[k].pause[i % 4]);
   TYPES.mixed.flow = MIX.map((k, i) => TYPES[k].flow[i % 4]);
 
@@ -40,12 +48,15 @@
     const n = type === 'mixed' ? Math.floor(i / MIX.length) + i : i;
     if (kind === 'animals') return { kind, variant: ['penguin', 'cat', 'bear'][n % 3] };
     if (kind === 'aliens') return { kind, variant: 'alien', eyes: [1, 2, 3][n % 3] };
+    if (kind === 'cats') return { kind, variant: 'cat' };
+    if (kind === 'vampires') return { kind, variant: 'vampire' };
     return { kind, variant: kind };
   }
   const PALETTE = {
     skin: ['#cb987a', '#e5b38f', '#9d6d52', '#f0ceb6'], shirt: ['#5d94c2', '#b779ae', '#4c9589', '#b6a169', '#6876a8'],
     alien: ['#8ee06a', '#f08bd0', '#7cc8ff', '#ffd166', '#b69cff'], robot: ['#b8c2cf', '#7fb7c9', '#c9b27f', '#9aa7ff'],
-    monster: ['#a46cff', '#2ec4b6', '#ff8c42', '#ef476f', '#06d6a0'], cat: ['#e39b4f', '#8d8d93', '#3a3a3f'], bear: ['#8a5a3b', '#6b4630', '#a87a52']
+    monster: ['#a46cff', '#2ec4b6', '#ff8c42', '#ef476f', '#06d6a0'], cat: ['#e39b4f', '#8d8d93', '#3a3a3f', '#f2efe9', '#9b6b43'],
+    paleSkin: ['#ece6f2', '#e2dcea', '#f1e9e2'], cape: ['#1c1520', '#2a1220', '#161b2b'], bear: ['#8a5a3b', '#6b4630', '#a87a52']
   };
 
   function personHTML(seat, i) {
@@ -54,8 +65,9 @@
       case 'alien': return `<div class="head"><i class="antenna l"></i><i class="antenna r"></i>${eyes(seat.eyes)}</div><div class="torso"></div>`;
       case 'robots': return '<div class="head"><i class="antenna"></i><span class="screen"><i class="eye"></i><i class="eye"></i></span></div><div class="torso"><i class="chest"></i></div>';
       case 'penguin': return `<div class="head">${eyes(2)}<i class="beak"></i></div><div class="torso"><i class="belly"></i></div>`;
-      case 'cat': return `<div class="head"><i class="ear l"></i><i class="ear r"></i>${eyes(2)}</div><div class="torso"></div>`;
+      case 'cat': return `<div class="head"><i class="ear l"></i><i class="ear r"></i>${eyes(2)}</div><div class="torso"><i class="tail"></i></div>`;
       case 'bear': return `<div class="head"><i class="ear l"></i><i class="ear r"></i>${eyes(2)}<i class="muzzle"></i></div><div class="torso"></div>`;
+      case 'vampire': return `<div class="head"><i class="hair"></i>${eyes(2)}<i class="fang l"></i><i class="fang r"></i></div><div class="torso"><i class="collar l"></i><i class="collar r"></i></div>`;
       case 'monsters': return `<div class="head"><i class="horn l"></i><i class="horn r"></i>${eyes(1)}<i class="grin"></i></div><div class="torso"></div>`;
       default: return '<div class="head"></div><div class="torso"></div>';
     }
@@ -69,14 +81,55 @@
       case 'cat': { const c = pick(P.cat); return { skin: c, shirt: c }; }
       case 'bear': { const c = pick(P.bear); return { skin: c, shirt: c }; }
       case 'monsters': { const c = pick(P.monster); return { skin: c, shirt: c }; }
+      case 'vampire': return { skin: pick(P.paleSkin), shirt: pick(P.cape) };
       default: return { skin: pick(P.skin), shirt: pick(P.shirt) };
     }
   }
 
+  /* Movement. 'lively': glances, head tilts, fidgets, whispers to a neighbour, nods and applause.
+     'subtle': breathing, blinks and the odd glance. Devices set to reduce motion get 'still' (no idle movement).
+     Gestures are classes on each listener, so the 3D stage reads and mirrors the same moves. */
+  const reducedMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function motionLevel() {
+    if (reducedMotion()) return 'still';
+    const m = App.ui.prefs.get('audienceMotion');
+    return m === 'subtle' ? 'subtle' : 'lively';
+  }
+  const GESTURES = { lively: ['g-left', 'g-right', 'g-tilt', 'g-fidget', 'g-whisper', 'g-left', 'g-right', 'g-lean'], subtle: ['g-left', 'g-right'] };
+  const GESTURE_CLASSES = ['g-left', 'g-right', 'g-tilt', 'g-fidget', 'g-whisper-l', 'g-whisper-r', 'g-lean'];
+
   /** ids: { view, caption, message } element ids. */
   function create(ids) {
     const { $, prefs } = App.ui;
-    let idx = 0, timer = null;
+    let idx = 0, timer = null, clapTimer = null;
+    // Every ~0.4 s (lively) or ~1.2 s (subtle) one listener starts a short gesture; blinks run on their own.
+    let lastGesture = 0;
+    setInterval(() => {
+      const view = $(ids.view);
+      if (!view) return;
+      const level = motionLevel();
+      view.dataset.motion = level;
+      // Runs while the panel is on screen, or while the theatre shows this audience in 3D
+      if (level === 'still' || !view.children.length || (!view.getClientRects().length && !view.closest('.stage-view.open'))) return;
+      const now = Date.now(), people = [...view.children];
+      // Blinks
+      people.forEach((p) => { if (Math.random() < 0.025) { p.classList.add('blink'); setTimeout(() => p.classList.remove('blink'), 140); } });
+      if (now - lastGesture < (level === 'lively' ? 400 : 1200) || Math.random() < 0.35) return;
+      lastGesture = now;
+      const i = Math.floor(Math.random() * people.length), p = people[i];
+      if (p.classList.contains('distracted') || GESTURE_CLASSES.some((c) => p.classList.contains(c))) return;
+      let g = GESTURES[level][Math.floor(Math.random() * GESTURES[level].length)];
+      if (g === 'g-whisper') {
+        // Lean towards a neighbour, who glances back
+        const j = i + (i + 1 < people.length && (i === 0 || Math.random() < 0.5) ? 1 : -1), q = people[j];
+        if (!q) return;
+        g = j > i ? 'g-whisper-r' : 'g-whisper-l';
+        const back = j > i ? 'g-left' : 'g-right';
+        if (!GESTURE_CLASSES.some((c) => q.classList.contains(c))) { q.classList.add(back); setTimeout(() => q.classList.remove(back), 1800); }
+      }
+      p.classList.add(g);
+      setTimeout(() => p.classList.remove(g), g === 'g-fidget' ? 1000 : 1300 + Math.random() * 900);
+    }, 200);
     function render() {
       const val = String(prefs.get('audience')), n = parseInt(val, 10) || 0, view = $(ids.view);
       if (!view) return;
@@ -115,7 +168,15 @@
       timer = setTimeout(() => (msg.textContent = ''), 6000);
     }
     function clear() { clearTimeout(timer); const m = $(ids.message); if (m) m.textContent = ''; render(); }
-    return { render, react, clear };
+    /** Applause when a speech ends (not for 'still'). */
+    function applaud(ms = 2600) {
+      const view = $(ids.view);
+      if (!view || motionLevel() === 'still' || (parseInt(prefs.get('audience'), 10) || 0) === 0) return;
+      [...view.children].forEach((p, i) => { if (!p.classList.contains('distracted') || i % 2) p.classList.add('applaud'); });
+      clearTimeout(clapTimer);
+      clapTimer = setTimeout(() => [...view.children].forEach((p) => p.classList.remove('applaud')), ms);
+    }
+    return { render, react, clear, applaud };
   }
 
   /** Every <select data-audience-pref="audience|audienceType"> stays in step with the saved setting. */
@@ -127,11 +188,11 @@
       const s = e.target.closest && e.target.closest('[data-audience-pref]');
       if (s) prefs.set(s.dataset.audiencePref, s.value);
     });
-    prefs.onChange((name) => { if (name === 'audience' || name === 'audienceType' || name === '*') sync(); });
+    prefs.onChange((name) => { if (name === 'audience' || name === 'audienceType' || name === 'audienceMotion' || name === '*') sync(); });
     sync();
   }
 
   const typeOptions = () => Object.entries(TYPES).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join('');
 
-  App.audience = { create, TYPES, MIX, seatKind, colours, typeOf, bindPickers, typeOptions };
+  App.audience = { create, TYPES, MIX, seatKind, colours, typeOf, bindPickers, typeOptions, motionLevel };
 })();

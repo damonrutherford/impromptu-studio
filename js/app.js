@@ -177,7 +177,7 @@
     $('history-list').innerHTML = list.length ? list.map((x) => {
       const when = new Date(x.date).toLocaleString();
       const au = x.audio;
-      const bits = [x.speakingSeconds + 's', au && au.firstSpeechMs != null ? secs(au.firstSpeechMs) + ' to first word' : null, au ? au.pauseCount + ' long pauses' : null, x.wpm ? x.wpm + ' WPM' : null, x.aiScore != null ? 'AI ' + x.aiScore + '/100' : null].filter(Boolean).join(' · ');
+      const bits = [x.speakingSeconds + 's', au && au.firstSpeechMs != null ? secs(au.firstSpeechMs) + ' to first word' : null, au ? au.pauseCount + ' long pauses' : null, x.wpm ? x.wpm + ' WPM' : null, x.confidence != null ? 'confidence ' + x.confidence : null, x.aiScore != null ? 'AI ' + x.aiScore + '/100' : null].filter(Boolean).join(' · ');
       return `<div class="questionrow"><div><div class="tiny muted">${esc(when)} · ${esc(x.category || '')}${x.round ? ' · round ' + x.round + (x.rounds ? ' of ' + x.rounds : '') : ''}${x.attempt > 1 ? ' · attempt ' + x.attempt : ''}</div><div><b>${esc(x.question)}</b></div><div class="tiny">${esc(bits)}</div><div class="muted tiny">${esc((x.transcript || '').slice(0, 200))}</div></div><button class="secondary" data-del="${x.id}" aria-label="Delete">✕</button></div>`;
     }).join('') : '<p class="muted">No saved attempts yet.</p>';
   }
@@ -284,7 +284,7 @@
     $('own-key-remove').disabled = !own;
     for (const id of ['own-key', 'own-key-save']) $(id).disabled = ai.serverRunning && !ai.allowUserKeys;
   }
-  async function refreshAI() { await App.ai.probe(); renderAIStatus(); App.practice.updateAIButtons(); }
+  async function refreshAI() { await App.ai.probe(); renderAIStatus(); App.practice.updateAIButtons(); App.drillsUI.updateAI?.(); }
 
   $('own-key-save').onclick = async () => {
     const key = $('own-key').value.trim();
