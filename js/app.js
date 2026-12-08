@@ -227,7 +227,7 @@
   /* ---------- WebXR: Enter VR (Three.js scene loaded on demand from js/vr.js) ---------- */
   const VR = { mod: null, supported: false, webgl: false };
   try { const c = document.createElement('canvas'); VR.webgl = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { VR.webgl = false; }
-  const loadVR = () => (VR.mod ? Promise.resolve(VR.mod) : import(new URL('js/vr.js', location.href).href).then((m) => (VR.mod = m)));
+  const loadVR = () => (VR.mod ? Promise.resolve(VR.mod) : import(new URL('js/vr.js?v=' + App.config.version, location.href).href).then((m) => (VR.mod = m)));
   App.vrModule = () => loadVR();
   async function detectXR() {
     if (location.protocol === 'file:' || !window.isSecureContext || !navigator.xr) return;

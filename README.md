@@ -1,5 +1,18 @@
 # Impromptu Studio 5.1
 
+## What's new in 5.5
+
+- **A theatre hall.** The 3D scene is rebuilt as a small theatre: a wooden stage with a gold edge, carpet, side walls and a curtain behind you. The audience sits in four raked rows of red theatre seats (32 seats), filling the front row first from the centre outwards. All audience types still work.
+- **Timing lights on the back wall.** Green, amber and red lights sit above the audience, so they never hide anyone.
+- **Lectern top only.** There is no podium stand any more, just the lectern top with all the data: the question, clock (coloured by the timing lights), status, the three lights and your actions.
+  - **On computers and phones** it is anchored to the bottom of the screen. The 3D view uses only the space above it and frames every occupied seat, so you can always see the whole audience.
+  - **In VR** it sits low and tilted towards you: glance down to read it, look up over it to see the audience.
+
+## What's new in 5.4.1
+
+- **Updates load cleanly.** Every script and stylesheet link now carries the app version (for example `js/app.js?v=5.4.1`), so after you upload a new version, browsers fetch a matching set of files instead of mixing old and new ones. When you release a new version, change the number in `js/config.js` and the `?v=` numbers in `index.html` (find and replace).
+- The audience view no longer repeats the status word under the clock ("Speaking · Speaking").
+
 ## What's new in 5.4
 
 - **The audience view now uses the VR room.** When a round starts on a computer or phone, the full-screen audience view shows the same 3D stage as the headset: the room, your chosen audience and the timing light with its THINK / SPEAK label. The camera is fixed on the audience, so there is nothing to steer. The question, clock, cues and buttons are shown as clear text over the room.

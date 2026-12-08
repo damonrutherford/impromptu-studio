@@ -3,13 +3,16 @@
    Controllers: trigger = main action, grip = second action. Headsets only: desktop and phones use the 2D audience view (js/stage.js). */
 import * as THREE from './three.module.js';
 
-const COLOURS = { idle: 0x5b6b85, prep: 0x7294b8, neutral: 0x8a9ab5, green: 0x34d27a, amber: 0xf2b13c, red: 0xef5350 };
-const CSS = { idle: '#5b6b85', prep: '#7294b8', neutral: '#8a9ab5', green: '#34d27a', amber: '#f2b13c', red: '#ef5350' };
+// Timing lights (green / amber / red), as on a club timing box
+const LIGHT = { g: 0x57db84, a: 0xeeba52, r: 0xf06d6d };
+const LIGHT_CSS = { g: '#57db84', a: '#eeba52', r: '#f06d6d' };
+const lightsFor = (signal) => ({ g: signal === 'green', a: signal === 'amber', r: signal === 'red' });
+const clockCss = (signal) => (signal === 'red' ? LIGHT_CSS.r : signal === 'amber' ? LIGHT_CSS.a : signal === 'green' ? LIGHT_CSS.g : '#ffffff');
 const SKIN = [0xcb987a, 0xe5b38f, 0x9d6d52, 0xf0ceb6];
 const SHIRT = [0x5d94c2, 0xb779ae, 0x4c9589, 0xb6a169, 0x6876a8];
 
-let App, renderer, scene, camera, world, panel, panelCtx, panelTex, light, lightLabel, lightLabelCtx, lightLabelTex, overlay;
-let lectern, monitor;
+let App, renderer, scene, camera, world, hall, panel, panelCtx, panelTex, overlay;
+let monitor, wallLights = {}, seatSpots = [];
 let avatars = [], audienceKey = '', lastPanelKey = '', lastRead = 0, state = null, mode = null, session = null;
 const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (id) => document.getElementById(id);
@@ -50,7 +53,7 @@ export function readState() {
   }
   s.audienceEl = $('drill-audience-view');
   if (visible($('drill-run-view'))) {
-    s.sub = `${txt('drill-name')} · ${txt('drill-round-label')}`;
+    s.sub = txt('drill-round-label');
     s.prompt = txt('drill-prompt'); s.extra = [txt('drill-stage-title'), txt('drill-extra')].filter(Boolean).join(' — ');
     s.clock = txt('drill-clock'); s.label = txt('drill-timing-label'); s.status = txt('drill-status');
     s.cue = txt('drill-cue') || txt('drill-caption'); s.buzz = txt('drill-buzz'); s.signal = signalFrom($('drill-fill'));
@@ -77,59 +80,79 @@ function canvasTexture(w, h) {
   return { ctx: c.getContext('2d'), tex: t };
 }
 
+function box(w, h, d, material, x, y, z, parent) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  m.position.set(x, y, z); parent.add(m);
+  return m;
+}
 function buildScene() {
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b1220);
-  scene.fog = new THREE.Fog(0x0b1220, 9, 22);
+  scene.background = new THREE.Color(0x0b0f16);
   camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 60);
   camera.position.set(0, 1.6, 0);
   world = new THREE.Group(); scene.add(world);
 
-  scene.add(new THREE.HemisphereLight(0xe4ecff, 0x26304a, 1.9));
-  const key = new THREE.DirectionalLight(0xffffff, 1.2); key.position.set(1, 4, 2); scene.add(key);
-  const spot = new THREE.PointLight(0xfff1d6, 6, 6, 1.6); spot.position.set(0, 3.2, 0.4); world.add(spot);
+  // Warm theatre lighting: soft fill, a spot on the stage and house lights over the seats
+  scene.add(new THREE.HemisphereLight(0xfff1dd, 0x1a1420, 2.2));
+  const stageSpot = new THREE.SpotLight(0xfff0d0, 30, 12, 0.6, 0.5, 1.2); stageSpot.position.set(0, 4.2, -2.5); stageSpot.target.position.set(0, 0, 0);
+  world.add(stageSpot, stageSpot.target);
+  const house = new THREE.PointLight(0xffd9a8, 24, 16, 1.3); house.position.set(0, 3.6, -5); world.add(house);
 
-  const mat = (c) => new THREE.MeshLambertMaterial({ color: c });
-  // Hall floor (audience level) and stage (you stand on top, at height 0)
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), mat(0x1b2436)); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.45; world.add(floor);
-  const stage = new THREE.Mesh(new THREE.BoxGeometry(5, 0.45, 3), mat(0x3a2f2a)); stage.position.set(0, -0.225, 0.2); world.add(stage);
-  const edge = new THREE.Mesh(new THREE.BoxGeometry(5.02, 0.04, 0.04), mat(0xc9a86a)); edge.position.set(0, 0, -1.3); world.add(edge);
-  // Back wall behind the audience, side walls, curtain behind you
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(30, 8), mat(0x182033)); wall.position.set(0, 3.5, -11); world.add(wall);
-  for (const x of [-7.5, 7.5]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(24, 8), mat(0x151c2c)); w.position.set(x, 3.5, -1); w.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; world.add(w); }
-  const curtain = new THREE.Mesh(new THREE.PlaneGeometry(8, 6), mat(0x5a1f2c)); curtain.position.set(0, 2.6, 2.2); curtain.rotation.y = Math.PI; world.add(curtain);
-  // Lectern
-  lectern = new THREE.Group();
-  const post = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.98, 0.4), mat(0x5b4232)); post.position.y = 0.49; lectern.add(post);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.04, 0.62), mat(0x7a5a43)); top.position.set(0, 1.02, -0.06); top.rotation.x = 0.62; lectern.add(top);
-  lectern.position.set(0, 0, -0.78); world.add(lectern);
+  // The hall. You stand on the stage at the origin (y = 0 is the stage top); the hall floor sits 0.45 m lower.
+  hall = new THREE.Group(); hall.position.y = -0.45; world.add(hall);
+  box(12, 0.1, 14, lam(0x3a2230), 0, -0.05, -5, hall);   // carpet
+  box(12, 0.1, 14, lam(0x14161d), 0, 4.95, -5, hall);    // ceiling
+  box(12, 5, 0.2, lam(0x2a3142), 0, 2.5, -9.6, hall);    // back wall
+  box(0.2, 5, 14, lam(0x283040), -6, 2.5, -5, hall);     // side walls
+  box(0.2, 5, 14, lam(0x283040), 6, 2.5, -5, hall);
+  box(12, 5, 0.2, lam(0x6e1b26), 0, 2.5, 2.2, hall);     // curtain behind you
+  box(7, 0.45, 3.4, lam(0x6b4a2f), 0, 0.225, 0.3, hall); // stage
+  box(7, 0.04, 0.06, lam(0xd8b26a), 0, 0.45, -1.4, hall); // gold stage edge
 
-  // Prompt panel ("confidence monitor") in front of you, slightly below eye level
-  const p = canvasTexture(1280, 800); panelCtx = p.ctx; panelTex = p.tex;
-  // Sits on the lectern, tilted up towards you like a confidence monitor: glance down to read, look up to see the audience.
-  monitor = new THREE.Group(); monitor.position.set(0, 1.14, -0.72); monitor.rotation.x = -0.62; world.add(monitor);
-  panel = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.55), new THREE.MeshBasicMaterial({ map: panelTex, toneMapped: false }));
+  // Raked theatre seating: four rows, each a little higher than the one in front
+  const ROWS = [{ z: -2.9, n: 6 }, { z: -4.0, n: 8 }, { z: -5.1, n: 8 }, { z: -6.2, n: 10 }];
+  const seatMat = lam(0x7a2f3a), backMat = lam(0x5d222b), riserMat = lam(0x32202a);
+  const seatGeo = new THREE.BoxGeometry(0.46, 0.08, 0.44), backGeo = new THREE.BoxGeometry(0.46, 0.55, 0.06);
+  seatSpots = [];
+  ROWS.forEach((row, r) => {
+    const rise = r * 0.3;
+    if (rise) box(11.6, rise, 1.1, riserMat, 0, rise / 2, row.z, hall);
+    for (let i = 0; i < row.n; i++) {
+      const x = (i - (row.n - 1) / 2) * 0.8;
+      const seat = new THREE.Mesh(seatGeo, seatMat); seat.position.set(x, rise + 0.45, row.z); hall.add(seat);
+      const back = new THREE.Mesh(backGeo, backMat); back.position.set(x, rise + 0.75, row.z - 0.22); hall.add(back);
+      seatSpots.push({ x, y: rise, z: row.z, r });
+    }
+  });
+  // Listeners fill the front row first, from the centre outwards
+  seatSpots.sort((p, q) => p.r - q.r || Math.abs(p.x) - Math.abs(q.x));
+
+  // Timing lights on the back wall, above the audience, so they never hide anyone
+  box(3.6, 1.1, 0.08, lam(0x161a22), 0, 3.0, -9.52, hall);
+  ['g', 'a', 'r'].forEach((k, i) => {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(0.4, 40), new THREE.MeshBasicMaterial({ color: LIGHT[k] }));
+    m.position.set((i - 1) * 1.1, 3.0, -9.47); hall.add(m); wallLights[k] = m;
+  });
+  setWallLights('idle');
+
+  // The lectern top only (no stand): a wooden slab with the control panel on it, tilted towards you and
+  // low enough that you look over it to the audience.
+  const p = canvasTexture(1600, 1000); panelCtx = p.ctx; panelTex = p.tex;
+  // Its top edge sits about 22° below eye level, under your line of sight to the front row's faces.
+  monitor = new THREE.Group(); monitor.position.set(0, 0.98, -0.6); monitor.rotation.x = -0.75; world.add(monitor);
+  box(1.12, 0.74, 0.04, lam(0x4a3220), 0, 0, -0.03, monitor);                 // wooden top
+  box(1.12, 0.02, 0.05, lam(0xd8b26a), 0, -0.37, -0.02, monitor);            // brass lip at the front edge
+  panel = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.625), new THREE.MeshBasicMaterial({ map: panelTex, transparent: true, toneMapped: false }));
   monitor.add(panel);
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.59, 0.02), lam(0x0a0f1a)); frame.position.z = -0.012; monitor.add(frame);
-
-  // Timing light on a stand, to the right of the audience
-  // Beside the panel, in front of the audience, so it is always in view and never hides a listener.
-  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.045, 1.75, 12), mat(0x444c5c)); stand.position.set(1.25, 0.43, -1.6); world.add(stand);
-  light = new THREE.Mesh(new THREE.SphereGeometry(0.2, 32, 16), new THREE.MeshStandardMaterial({ color: COLOURS.idle, emissive: COLOURS.idle, emissiveIntensity: 0.5 }));
-  light.position.set(1.25, 1.42, -1.6); world.add(light);
-  const ll = canvasTexture(512, 128); lightLabelCtx = ll.ctx; lightLabelTex = ll.tex;
-  lightLabel = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.2), new THREE.MeshBasicMaterial({ map: lightLabelTex, transparent: true, toneMapped: false }));
-  lightLabel.position.set(1.25, 1.8, -1.6); lightLabel.lookAt(0, 1.6, 0); world.add(lightLabel);
+}
+function setWallLights(signal) {
+  const on = lightsFor(signal);
+  for (const k of ['g', 'a', 'r']) wallLights[k].material.color.set(LIGHT[k]).multiplyScalar(on[k] ? 1 : 0.07);
 }
 
-/* Audience: same count, colours and reactions as the 2D audience on the current screen */
+/* Audience: same count, colours and reactions as the 2D audience on the current screen, seated in the hall */
 function seatPositions(n) {
-  const perRow = n <= 6 ? n : 5, out = [];
-  for (let i = 0; i < n; i++) {
-    const row = Math.floor(i / perRow), col = i % perRow, inRow = Math.min(perRow, n - row * perRow);
-    out.push(new THREE.Vector3((col - (inRow - 1) / 2) * 1.0 + (row % 2) * 0.25, -0.45 + row * 0.22, -3.2 - row * 1.3));
-  }
-  return out;
+  return seatSpots.slice(0, n).map((p) => new THREE.Vector3(p.x, p.y, p.z));
 }
 /* Original characters for each audience type (same seat-by-seat mix and colours as the 2D view). */
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
@@ -146,8 +169,10 @@ function buildCharacter(seat, i) {
   const c = App.audience.colours(seat, i), skin = new THREE.Color(c.skin), shirt = new THREE.Color(c.shirt);
   const parts = { g: new THREE.Group(), head: new THREE.Group(), bodyMat: lam(shirt), shirt, blink: null };
   const { g, head } = parts;
-  const chair = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 0.5), lam(0x2a3245)); chair.position.y = 0.225; g.add(chair);
-  const back = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.55, 0.06), lam(0x2a3245)); back.position.set(0, 0.7, -0.25); g.add(back);
+  // Seated legs (the hall provides the seat itself)
+  const legMat = lam(0x262a35);
+  const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.38), legMat); thigh.position.set(0, 0.54, 0.14); g.add(thigh);
+  const shin = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.42, 0.12), legMat); shin.position.set(0, 0.27, 0.31); g.add(shin);
   head.position.y = 1.13; g.add(head);
   switch (seat.variant) {
     case 'alien': { // round visitor with antennae and one to three eyes
@@ -213,13 +238,13 @@ function buildCharacter(seat, i) {
   return parts;
 }
 function buildAudience(n, type) {
-  for (const a of avatars) world.remove(a.group);
+  for (const a of avatars) hall.remove(a.group);
   avatars = [];
   seatPositions(n).forEach((pos, i) => {
     const p = buildCharacter(App.audience.seatKind(type, i), i);
     p.g.position.copy(pos);
     p.g.lookAt(0, pos.y, 0.4); // face the speaker
-    world.add(p.g);
+    hall.add(p.g);
     avatars.push({ group: p.g, head: p.head, bodyMat: p.bodyMat, shirt: p.shirt, blink: p.blink, phase: Math.random() * 6, nodUntil: 0, distracted: false });
   });
 }
@@ -257,41 +282,63 @@ function wrap(ctx, text, maxW) {
   if (line) lines.push(line);
   return lines;
 }
+function rr(c, x, y, w, h, r, fill) { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = fill; c.fill(); }
 function drawPanel(s) {
-  const c = panelCtx, W = 1280, H = 800;
-  c.fillStyle = '#121b2c'; c.fillRect(0, 0, W, H);
-  c.fillStyle = CSS[s.signal] || CSS.idle; c.fillRect(0, 0, W, 16);
+  const c = panelCtx, W = 1600, H = 1000;
   const font = (px, w = 600) => `${w} ${px}px system-ui, -apple-system, "Segoe UI", sans-serif`;
-  c.textBaseline = 'top';
-  c.fillStyle = '#74dbb5'; c.font = font(30, 800); c.fillText(s.title.toUpperCase(), 56, 44);
-  c.fillStyle = '#9dacc4'; c.font = font(28, 500); c.fillText(s.sub.slice(0, 80), 56, 88);
-  let y = 150;
-  if (s.big) { c.fillStyle = '#74dbb5'; c.font = font(150, 800); c.fillText(s.big, 56, y - 10); y += 160; }
-  let size = 64; c.font = font(size, 750);
-  let lines = wrap(c, s.prompt || ' ', W - 112);
-  while (lines.length > 3 && size > 38) { size -= 6; c.font = font(size, 750); lines = wrap(c, s.prompt, W - 112); }
-  c.fillStyle = '#ffffff';
-  lines.slice(0, 4).forEach((l, i) => c.fillText(l, 56, y + i * size * 1.15));
-  y += Math.min(4, lines.length) * size * 1.15 + 14;
-  if (s.extra) { c.fillStyle = '#f2c66b'; c.font = font(32, 600); wrap(c, s.extra, W - 112).slice(0, 2).forEach((l, i) => c.fillText(l, 56, y + i * 40)); y += 90; }
-  if (s.clock) {
-    c.fillStyle = '#ffffff'; c.font = font(130, 800); c.fillText(s.clock, 56, 520);
-    c.fillStyle = CSS[s.signal]; c.font = font(32, 700); c.fillText(s.label.slice(0, 60), 470, 548);
-    c.fillStyle = '#9dacc4'; c.font = font(28, 500); c.fillText((s.status + (s.cue ? ' · ' + s.cue : '')).slice(0, 70), 470, 598);
+  const text = (t, x, y, px, colour, w = 600, align = 'left') => { c.font = font(px, w); c.fillStyle = colour; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(t, x, y); };
+  c.clearRect(0, 0, W, H);
+  rr(c, 0, 0, W, H, 40, '#132033');
+  c.strokeStyle = '#2f4560'; c.lineWidth = 5; c.beginPath(); c.roundRect(3, 3, W - 6, H - 6, 38); c.stroke();
+
+  // Header and chips
+  text(s.title.toUpperCase().slice(0, 34), 60, 64, 30, '#79ddb8', 800);
+  let right = W - 60;
+  for (const chip of s.sub.split(' · ').filter(Boolean).reverse().slice(0, 3)) {
+    c.font = font(28, 600);
+    const w = Math.min(420, c.measureText(chip).width + 40);
+    rr(c, right - w, 40, w, 48, 24, '#24344c');
+    text(chip, right - w / 2, 64, 28, '#bfcfe8', 600, 'center');
+    right -= w + 14;
   }
-  if (s.buzz) { c.fillStyle = '#ef5350'; c.font = font(56, 800); c.fillText(s.buzz, W - 56 - c.measureText(s.buzz).width, 44); }
-  c.fillStyle = '#0b1220'; c.fillRect(0, H - 86, W, 86);
-  c.font = font(30, 600);
-  const hint = [s.primary ? `Trigger: ${s.primary.label}` : '', s.secondary ? `Grip: ${s.secondary.label}` : ''].filter(Boolean).join('     ');
-  c.fillStyle = '#cfe0ff'; c.fillText(hint || 'Follow the timing light', 56, H - 62);
+  if (s.buzz) text(s.buzz, W - 60, 130, 44, LIGHT_CSS.r, 800, 'right');
+
+  // Prompt (or the big number between rounds)
+  let y = 160;
+  if (s.big) { text(s.big, 60, y + 40, 120, '#79ddb8', 800); y += 130; }
+  let size = 60; c.font = font(size, 750);
+  let lines = wrap(c, s.prompt || ' ', W - 120);
+  while (lines.length > 3 && size > 40) { size -= 6; c.font = font(size, 750); lines = wrap(c, s.prompt, W - 120); }
+  lines.slice(0, 4).forEach((l, i) => text(l, 60, y + i * size * 1.2, size, '#e9edf7', 750));
+  if (s.extra) text(s.extra.slice(0, 90), 60, y + Math.min(4, lines.length) * size * 1.2 + 6, 32, '#f2c66b', 600);
+
+  // Clock, status and the three timing lights
+  if (s.clock) {
+    text(s.clock, 60, 520, 150, clockCss(s.signal), 800);
+    text((s.label || s.status).slice(0, 52), 60, 640, 40, '#81dcb7', 700);
+    if (s.cue) text(s.cue.slice(0, 70), 60, 700, 30, '#ffe3a3', 600);
+  }
+  const on = lightsFor(s.signal);
+  ['g', 'a', 'r'].forEach((k, i) => {
+    c.save();
+    if (on[k]) { c.shadowColor = LIGHT_CSS[k]; c.shadowBlur = 40; }
+    c.globalAlpha = on[k] ? 1 : 0.22;
+    c.beginPath(); c.arc(1180 + i * 125, 500, 46, 0, Math.PI * 2); c.fillStyle = LIGHT_CSS[k]; c.fill();
+    c.restore();
+  });
+  text('green · amber · red', 1305, 585, 26, '#9dacc4', 600, 'center');
+
+  // Controller actions, drawn as the lectern's buttons
+  const acts = [s.primary && ['Trigger', s.primary.label, '#57ca9c', '#08251b'], s.secondary && ['Grip', s.secondary.label, '#36578a', '#ffffff']].filter(Boolean);
+  if (!acts.length) acts.push(['', 'Follow the timing lights', '#26324a', '#9dacc4']);
+  const bw = (W - 120 - (acts.length - 1) * 20) / acts.length;
+  acts.forEach(([hint, label, bg, fg], i) => {
+    const x = 60 + i * (bw + 20);
+    rr(c, x, 820, bw, 130, 22, bg);
+    if (hint) text(hint.toUpperCase(), x + bw / 2, 855, 24, fg, 800, 'center');
+    text(label.slice(0, 28), x + bw / 2, hint ? 905 : 885, 44, fg, 750, 'center');
+  });
   panelTex.needsUpdate = true;
-}
-function drawLightLabel(signal) {
-  const c = lightLabelCtx; c.clearRect(0, 0, 512, 128);
-  const names = { idle: 'READY', prep: 'THINK', neutral: 'SPEAK', green: 'GREEN', amber: 'AMBER', red: 'RED' };
-  c.fillStyle = '#ffffff'; c.font = '800 72px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText(names[signal] || '', 256, 64);
-  lightLabelTex.needsUpdate = true;
 }
 
 function update(now) {
@@ -300,7 +347,7 @@ function update(now) {
     state = readState();
     const key = JSON.stringify([state.title, state.sub, state.prompt, state.extra, state.clock, state.label, state.status, state.cue, state.buzz, state.signal, state.big, state.primary?.label, state.secondary?.label]);
     if (key !== lastPanelKey) {
-      if (state.signal !== JSON.parse(lastPanelKey || '[]')[9]) { const col = COLOURS[state.signal]; light.material.color.setHex(col); light.material.emissive.setHex(col); light.material.emissiveIntensity = state.signal === 'idle' ? 0.25 : 0.9; drawLightLabel(state.signal); }
+      if (state.signal !== JSON.parse(lastPanelKey || '[]')[9]) setWallLights(state.signal);
       lastPanelKey = key; drawPanel(state);
     }
     syncAudience(state.audienceEl, now);
@@ -362,7 +409,7 @@ export async function start(app, newMode, xrSession) {
   ensureRenderer();
   if (mode === 'fixed') unmountFixed();
   mode = 'vr';
-  monitor.visible = true; lectern.visible = true;
+  monitor.visible = true;
   lastPanelKey = ''; lastRead = 0; audienceKey = '';
   camera.position.set(0, 1.6, 0);
   session = xrSession;
@@ -391,22 +438,48 @@ export const isOpen = () => mode === 'vr';
 
 /* ---------- Fixed view for computers and phones: the same room as VR, camera locked on the audience ---------- */
 let fixedHost = null, fixedRO = null;
-function fixedFrame() { update(performance.now()); renderer.render(scene, camera); }
+let fixedCount = -1;
+function fixedFrame() {
+  update(performance.now());
+  if (avatars.length !== fixedCount) { fixedCount = avatars.length; fitFixed(); } // re-frame when the audience changes
+  renderer.render(scene, camera);
+}
+const tmpV = new THREE.Vector3();
+/* Frame the listeners: the camera stays on the stage (where you would stand) and widens or steps back
+   until every occupied seat, head to knees, fits inside the view above the lectern panel. */
+function framingPoints() {
+  const n = avatars.length;
+  const spots = n ? seatSpots.slice(0, n) : seatSpots.filter((p) => p.r < 2);
+  const pts = [];
+  for (const p of spots) for (const dy of [0.2, 1.38]) for (const dx of [-0.32, 0.32]) pts.push(new THREE.Vector3(p.x + dx, p.y - 0.45 + dy, p.z));
+  return pts;
+}
 function fitFixed() {
   if (!fixedHost) return;
   const w = fixedHost.clientWidth || 1, h = fixedHost.clientHeight || 1;
   camera.aspect = w / h;
-  const portrait = camera.aspect < 1;
-  // The camera stands a step behind the VR spot, so the whole audience and the timing light are in view.
-  // The lectern is left out here because, seen on a flat screen, it hides the middle of the audience.
-  // Tall phone screens step further back and widen the view; short wide screens look a little lower
-  // so the audience sits above the clock and buttons.
-  const short = camera.aspect >= 1.8;
-  camera.fov = portrait ? 100 : 62;
-  lectern.visible = false;
-  camera.position.set(0, portrait ? 1.7 : 1.6, portrait ? 2.0 : 1.0);
-  camera.rotation.set(portrait ? -0.22 : short ? -0.3 : -0.14, 0, 0, 'YXZ');
-  camera.updateProjectionMatrix();
+  const pts = framingPoints();
+  const centre = pts.reduce((acc, p) => acc.add(p), new THREE.Vector3()).multiplyScalar(1 / pts.length);
+  const target = new THREE.Vector3(centre.x, centre.y + 0.1, centre.z);
+  const bounds = () => { let lo = 9, hi = -9, wide = 0; for (const p of pts) { tmpV.copy(p).project(camera); lo = Math.min(lo, tmpV.y); hi = Math.max(hi, tmpV.y); wide = Math.max(wide, Math.abs(tmpV.x)); } return { lo, hi, wide }; };
+  let done = false;
+  for (let fov = 50; fov <= 100 && !done; fov += 3) {
+    for (let z = 0; z <= 1.9 && !done; z += 0.25) {
+      camera.fov = fov; camera.position.set(0, 1.6, z); camera.lookAt(target);
+      camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+      const b = bounds();
+      done = b.wide <= 0.84 && b.lo >= -0.8 && b.hi <= 0.74;
+    }
+  }
+  // When there is room to spare above and below (tall screens), tilt up so the listeners and the timing
+  // lights sit in the middle of the frame rather than above a wide strip of bare stage.
+  for (let i = 0; i < 40; i++) {
+    const b = bounds();
+    if (b.lo <= -0.82 || b.hi >= 0.6) break;
+    const top = tmpV.set(0, 3.2, -9.5).project(camera).y; // top of the back-wall timing lights
+    if (top <= 0.9 || (b.lo + Math.max(b.hi, top)) / 2 <= 0) break; // lights at the edge, or audience and lights centred
+    camera.rotateX(0.01); camera.updateMatrixWorld();
+  }
   renderer.setSize(w, h, false);
   renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
 }
@@ -418,9 +491,9 @@ export function mountFixed(app, host) {
   mode = 'fixed'; fixedHost = host;
   host.append(renderer.domElement);
   renderer.domElement.setAttribute('aria-hidden', 'true');
-  lastPanelKey = ''; lastRead = 0; audienceKey = '';
+  lastPanelKey = ''; lastRead = 0; audienceKey = ''; fixedCount = -1;
   world.userData.baseY = 0; world.position.y = 0;
-  monitor.visible = false; // the question and clock are shown as page text over the room instead
+  monitor.visible = false; // on a flat screen the lectern panel is part of the page, anchored to the bottom
   fixedRO = new ResizeObserver(fitFixed); fixedRO.observe(host);
   fitFixed();
   renderer.setAnimationLoop(fixedFrame);
@@ -433,4 +506,4 @@ export function unmountFixed() {
   fixedRO = null; fixedHost = null; mode = null;
   overlay.prepend(renderer.domElement);
 }
-export const debugState = () => ({ mode, presenting: !!renderer?.xr?.isPresenting, avatars: avatars.length, signal: state?.signal, primary: state?.primary?.label || null, secondary: state?.secondary?.label || null, prompt: state?.prompt || '' });
+export const debugState = () => ({ mode, fov: camera ? Math.round(camera.fov) : null, camZ: camera ? +camera.position.z.toFixed(2) : null, presenting: !!renderer?.xr?.isPresenting, avatars: avatars.length, signal: state?.signal, primary: state?.primary?.label || null, secondary: state?.secondary?.label || null, prompt: state?.prompt || '' });

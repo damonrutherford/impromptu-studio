@@ -34,8 +34,9 @@
   }
 
   function readState(kind) {
-    const s = { sub: '', prompt: '', extra: '', clock: '', label: '', status: '', cue: '', big: '', signal: 'idle', primary: null, secondary: null };
+    const s = { title: '', sub: '', buzz: '', prompt: '', extra: '', clock: '', label: '', status: '', cue: '', big: '', signal: 'idle', primary: null, secondary: null };
     if (kind === 'impromptu') {
+      s.title = 'Impromptu Studio';
       s.sub = [txt('cat-chip'), txt('level-chip'), visible($('round-chip')) ? txt('round-chip') : ''].filter(Boolean).join(' · ');
       s.prompt = txt('topic'); s.clock = txt('clock'); s.status = txt('status'); s.label = txt('timing-label');
       s.cue = txt('live-cue') || txt('live-caption');
@@ -44,14 +45,14 @@
       return s;
     }
     if (visible($('drill-run-view'))) {
-      s.sub = [txt('drill-name'), txt('drill-round-label')].filter(Boolean).join(' · ');
+      s.title = txt('drill-name'); s.sub = txt('drill-round-label');
       s.prompt = txt('drill-prompt'); s.extra = [txt('drill-stage-title'), txt('drill-extra')].filter(Boolean).join(' — ');
       s.clock = txt('drill-clock'); s.status = txt('drill-status'); s.label = txt('drill-timing-label');
-      s.cue = txt('drill-buzz') || txt('drill-cue') || txt('drill-caption');
+      s.buzz = txt('drill-buzz'); s.cue = txt('drill-cue') || txt('drill-caption');
       s.signal = signalFrom($('drill-fill'));
       s.primary = action('drill-done', 'Done speaking'); s.secondary = action('drill-stop', 'Stop');
     } else {
-      s.sub = txt('between-label'); s.big = txt('between-points'); s.prompt = txt('between-headline'); s.extra = txt('between-next');
+      s.title = txt('drill-name'); s.sub = txt('between-label'); s.big = txt('between-points'); s.prompt = txt('between-headline'); s.extra = txt('between-next');
       s.primary = action('between-go'); s.secondary = action('between-end', 'End session');
     }
     return s;
@@ -64,24 +65,30 @@
     el.className = 'stage-view';
     el.setAttribute('role', 'region');
     el.setAttribute('aria-label', 'Audience view');
+    // Top: the hall (3D room or 2D audience). Bottom: the lectern top with everything you need, so the
+    // panel never sits over a listener.
     el.innerHTML = `
-      <div class="stage-top">
-        <div class="stage-sub"></div>
-        <div class="stage-prompt"></div>
-        <div class="stage-extra"></div>
+      <div class="stage-hall">
+        <div class="stage-3d"></div>
+        <div class="stage-slot"></div>
+        <div class="stage-big hidden"></div>
       </div>
-      <div class="stage-3d"></div>
-      <div class="stage-hall"><div class="stage-big"></div><div class="stage-slot"></div><div class="stage-react"></div></div>
-      <div class="stage-timer">
-        <span class="stage-light" aria-hidden="true"></span>
-        <span class="stage-clock"></span>
-        <span class="stage-label"></span>
-      </div>
-      <div class="stage-cue" aria-hidden="true"></div>
-      <div class="stage-actions">
-        <button class="primary" id="stage-primary"></button>
-        <button class="secondary" id="stage-secondary"></button>
-        <button class="secondary" id="stage-exit" title="Return to the full page (Esc)">Show full page</button>
+      <div class="stage-desk">
+        <div class="desk-inner">
+          <div class="desk-head"><span class="stage-title"></span><span class="stage-chips"></span><span class="stage-buzz"></span></div>
+          <div class="stage-prompt"></div>
+          <div class="stage-extra"></div>
+          <div class="desk-row">
+            <span class="stage-clock"></span>
+            <div class="desk-status"><div class="stage-label"></div><div class="stage-cue"></div><div class="stage-react"></div></div>
+            <div class="desk-lights" aria-hidden="true"><i class="g"></i><i class="a"></i><i class="r"></i></div>
+          </div>
+          <div class="stage-actions">
+            <button class="primary" id="stage-primary"></button>
+            <button class="secondary" id="stage-secondary"></button>
+            <button class="secondary" id="stage-exit" title="Return to the full page (Esc)">Show full page</button>
+          </div>
+        </div>
       </div>`;
     document.body.append(el);
     reopen = document.createElement('button');
@@ -171,25 +178,30 @@
   const isOpen = () => !!el && el.classList.contains('open');
 
   function draw(s) {
-    const key = JSON.stringify([s.sub, s.prompt, s.extra, s.clock, s.label, s.status, s.cue, s.big, s.signal, s.primary?.label, s.secondary?.label]);
+    const key = JSON.stringify([s.title, s.sub, s.buzz, s.prompt, s.extra, s.clock, s.label, s.status, s.cue, s.big, s.signal, s.primary?.label, s.secondary?.label]);
     if (key === lastKey) return;
-    const promptChanged = !lastKey || JSON.parse(lastKey)[1] !== s.prompt;
     lastKey = key;
     const q = (c) => el.querySelector(c);
-    q('.stage-sub').textContent = s.sub;
+    q('.stage-title').textContent = s.title;
+    q('.stage-chips').innerHTML = '';
+    for (const chip of s.sub.split(' · ').filter(Boolean)) { const b = document.createElement('span'); b.textContent = chip; q('.stage-chips').append(b); }
+    q('.stage-buzz').textContent = s.buzz;
     q('.stage-prompt').textContent = s.prompt;
     q('.stage-extra').textContent = s.extra;
     q('.stage-big').textContent = s.big;
     q('.stage-big').classList.toggle('hidden', !s.big);
     q('.stage-clock').textContent = s.clock;
-    q('.stage-label').textContent = [s.status, s.label && s.label !== s.status ? s.label : ''].filter(Boolean).join(' · ') || SIGNAL_TEXT[s.signal];
+    q('.desk-row').classList.toggle('no-clock', !s.clock);
+    // The timing label often already starts with the status word ("Speaking · green 00:10 …"), so show it once.
+    const label = s.label && s.status && s.label.startsWith(s.status) ? s.label : [s.status, s.label && s.label !== s.status ? s.label : ''].filter(Boolean).join(' · ');
+    q('.stage-label').textContent = label || SIGNAL_TEXT[s.signal];
     q('.stage-cue').textContent = s.cue;
-    q('.stage-light').className = 'stage-light ' + s.signal;
+    for (const k of ['g', 'a', 'r']) q('.desk-lights .' + k).classList.toggle('on', s.signal === { g: 'green', a: 'amber', r: 'red' }[k]);
     el.dataset.signal = s.signal;
     const p = $('stage-primary'), sec = $('stage-secondary');
     p.textContent = s.primary ? s.primary.label : ''; p.classList.toggle('hidden', !s.primary);
     sec.textContent = s.secondary ? s.secondary.label : ''; sec.classList.toggle('hidden', !s.secondary);
-    if (promptChanged) requestAnimationFrame(fit);
+    requestAnimationFrame(fit); // the desk may have grown or shrunk
   }
 
   function tick() {
