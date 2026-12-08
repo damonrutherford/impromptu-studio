@@ -303,7 +303,7 @@
     }
     if (a.verdict.code === 'short') r.push('You finished before the green signal. Develop your example further, or add a second reason.');
     else if (a.verdict.code === 'ok') r.push('You finished inside the timing window.');
-    else r.push('You ran past red. Practise signalling your conclusion when amber appears.');
+    else r.push('You ran past red. Practise starting your conclusion when the timeline turns orange.');
     if (m.words) {
       r.push(m.words < 35 ? 'Your transcript is brief — try adding one reason and one concrete example.' : m.words > 300 ? 'You covered a lot of ground. Consider focusing on one main message.' : 'There is enough material here to review your structure.');
       if (m.fillers.definite > 3) r.push(`${m.fillers.definite} filler sounds (“um”, “uh”) found. Replace them with a silent breath.`);

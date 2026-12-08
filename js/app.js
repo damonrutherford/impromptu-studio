@@ -16,9 +16,9 @@
   $('foot').textContent = `${App.config.brand} ${App.config.version} · ${TOPICS.length} original questions · Impromptu Studio, five drills and Roulette · Offline-first · Optional AI · VR planned.`;
 
   /* ---------- Routing: #/home, #/settings, #/<area>/<tab> ---------- */
-  const SECTIONS = ['home', 'area-bar', 'practice', 'library', 'history', 'impromptu-settings', 'drill-play', 'drill-library', 'drill-progress', 'drill-settings', 'preferences'];
-  const IMPROMPTU_TABS = { play: 'practice', library: 'library', progress: 'history', settings: 'impromptu-settings' };
-  const TABS = ['play', 'library', 'progress', 'settings'];
+  const SECTIONS = ['home', 'area-bar', 'practice', 'library', 'history', 'drill-play', 'drill-library', 'drill-progress', 'preferences'];
+  const IMPROMPTU_TABS = { play: 'practice', library: 'library', progress: 'history' };
+  const TABS = ['play', 'library', 'progress']; // activity options live in each Play screen's set-up panel
   const areaIds = () => ['impromptu', ...App.drills.list.map((d) => d.id), 'roulette'];
   let current = { area: 'home', tab: null };
 
@@ -36,13 +36,15 @@
 
   function render() {
     const next = parseHash();
+    // Old links (e.g. a removed Settings tab) are rewritten to the screen actually shown
+    const want = next.area === 'home' || next.area === 'settings' ? `#/${next.area}` : `#/${next.area}/${next.tab}`;
+    if (location.hash && location.hash !== want) window.history.replaceState(null, '', want);
     // Leaving a running activity stops it cleanly (nothing half-recorded keeps running in the background).
     const leavingPlay = current.tab === 'play' && (next.area !== current.area || next.tab !== 'play');
     if (leavingPlay && current.area === 'impromptu' && App.practice.isBusy()) { App.practice.stop(); toast('Practice stopped'); }
     if (leavingPlay && current.area !== 'impromptu' && App.drillsUI.isBusy()) { App.drillsUI.stop(); toast('Drill stopped — nothing saved'); }
     current = next;
     for (const id of SECTIONS) $(id).classList.add('hidden');
-    $('nav-home').setAttribute('aria-current', next.area === 'home' ? 'page' : 'false');
     $('nav-settings').setAttribute('aria-current', next.area === 'settings' ? 'page' : 'false');
     if (next.area === 'home') { $('home').classList.remove('hidden'); renderHome(); }
     else if (next.area === 'settings') $('preferences').classList.remove('hidden');
@@ -98,6 +100,40 @@
     const rs = history.rouletteStats(list);
     cards.push(card('roulette', 'Roulette', 'All-round practice', App.drills.roulette.summary, rs.sessions ? `${rs.sessions} session${rs.sessions === 1 ? '' : 's'} · best average ${rs.best}` : 'Spin to try a random drill', 'feature roulette'));
     $('home-grid').innerHTML = cards.join('');
+    renderHomeProgress(list);
+  }
+
+  /* Streak and improvement banner */
+  function renderHomeProgress(list) {
+    const s = history.streak(list), imp = history.improvement(list);
+    const dayName = (k) => new Date(k + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+    const dots = s.recent.map((d, i) => `<i class="${d.on ? 'on' : ''}${i === 13 ? ' today' : ''}" title="${esc(dayName(d.key))}${d.on ? ': practised' : ''}"></i>`).join('');
+    const streakText = !s.totalDays ? 'Start your streak today: any activity counts.'
+      : s.today ? `You've practised today ✓ · best streak ${s.best} day${s.best === 1 ? '' : 's'}`
+        : s.current ? `Practise today to keep it going · best streak ${s.best} day${s.best === 1 ? '' : 's'}`
+          : `Practise today to start a new streak · best ${s.best} day${s.best === 1 ? '' : 's'}`;
+    // Improvement chips: your first attempts compared with your latest
+    const chip = (label, t, fmt, higherIsBetter, unit = '') => {
+      if (!t) return '';
+      const good = higherIsBetter ? t.change > 0.05 : t.change < -0.05, flat = Math.abs(t.change) <= 0.05 * Math.max(1, Math.abs(t.first));
+      const delta = (t.change > 0 ? '+' : t.change < 0 ? '−' : '±') + fmt(Math.abs(t.change));
+      return `<div class="imp ${flat ? 'flat' : good ? 'good' : 'bad'}"><span>${label}</span><b>${fmt(t.first)} → ${fmt(t.last)}${unit}</b><small>${delta}${unit} since you started</small></div>`;
+    };
+    const one = (v) => v.toFixed(1), whole = (v) => String(Math.round(v));
+    const chips = [
+      chip('Speaking confidence', imp.confidence, whole, true),
+      chip('AI score', imp.ai, whole, true),
+      imp.points ? `<div class="imp ${imp.points.pct > 2 ? 'good' : imp.points.pct < -2 ? 'bad' : 'flat'}"><span>Drill points</span><b>${imp.points.pct > 0 ? '+' : imp.points.pct < 0 ? '−' : ''}${Math.abs(Math.round(imp.points.pct))}%</b><small>average change across ${imp.points.drills} drill${imp.points.drills === 1 ? '' : 's'}</small></div>` : '',
+      chip('Long pauses per min', imp.pauses, one, false),
+      chip('Fillers per min', imp.fillers, one, false)
+    ].filter(Boolean);
+    $('home-progress').innerHTML = `<div class="streak"><div class="flame" aria-hidden="true">${s.current ? '🔥' : '✨'}</div>`
+      + `<div><b>${s.current ? `${s.current}-day streak` : 'No streak yet'}</b><small>${esc(streakText)}</small></div>`
+      + `<div class="streak-days" aria-label="Last 14 days">${dots}</div></div>`
+      + `<div class="improvement"><b>How you've improved</b>`
+      + (chips.length ? `<div class="imp-row">${chips.join('')}</div><small class="muted">Your first attempts compared with your latest. Measured on this device.</small>`
+        : `<small class="muted">Practise a few more times (6 or more) and your improvement in confidence, AI scores, drill points, pauses and filler words will show here.</small>`)
+      + '</div>';
   }
   $('home-grid').addEventListener('click', (e) => {
     if (e.target.closest('button')) return;

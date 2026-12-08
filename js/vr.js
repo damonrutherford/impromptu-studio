@@ -3,9 +3,9 @@
    Controllers: trigger = main action, grip = second action. Headsets only: desktop and phones use the 2D audience view (js/stage.js). */
 import * as THREE from './three.module.js';
 
-// Timing lights (green / amber / red), as on a club timing box
-const LIGHT = { g: 0x57db84, a: 0xeeba52, r: 0xf06d6d };
-const LIGHT_CSS = { g: '#57db84', a: '#eeba52', r: '#f06d6d' };
+// Timing lights: green while you speak, orange for the final stretch, red at time ('amber' is orange's internal name)
+const LIGHT = { g: 0x57db84, a: 0xf39a3d, r: 0xf06d6d };
+const LIGHT_CSS = { g: '#57db84', a: '#f39a3d', r: '#f06d6d' };
 const lightsFor = (signal) => ({ g: signal === 'green', a: signal === 'amber', r: signal === 'red' });
 const clockCss = (signal) => (signal === 'red' ? LIGHT_CSS.r : signal === 'amber' ? LIGHT_CSS.a : signal === 'green' ? LIGHT_CSS.g : '#ffffff');
 const SKIN = [0xcb987a, 0xe5b38f, 0x9d6d52, 0xf0ceb6];
@@ -282,8 +282,9 @@ function lighten(hex) {
 }
 /* The information board, laid out like a club timing board. 'wide' for landscape screens and VR, 'tall' for
    phones held upright. Returns the clickable regions (canvas pixels). */
-const BOARD = { wide: [1600, 1000], tall: [1000, 1300] };
+const BOARD = { wide: [1600, 1000], tall: [1000, 1300], strip: [2240, 700] };
 function drawBoard(c, layout, m, hover, opts = {}) {
+  if (layout === 'strip') return drawStrip(c, m, hover);
   const [W, H] = BOARD[layout], tall = layout === 'tall', regions = [];
   const font = (px, w = 600) => `${w} ${px}px system-ui, -apple-system, "Segoe UI", sans-serif`;
   const text = (t, x, y, px, colour, w = 600, align = 'left', maxW = 0) => {
@@ -335,7 +336,7 @@ function drawBoard(c, layout, m, hover, opts = {}) {
     c.beginPath(); c.arc(lightsX + lr + i * gap, clockY - 10, lr, 0, Math.PI * 2); c.fillStyle = LIGHT_CSS[k]; c.fill();
     c.restore();
   });
-  text('green · amber · red', lightsX + lr + gap, clockY + lr + 28, 26, '#9dacc4', 600, 'center');
+  text('green · orange · red', lightsX + lr + gap, clockY + lr + 28, 26, '#9dacc4', 600, 'center');
 
   // Settings row: tap a cell to step through its choices (locked while you speak)
   const cells = m.settings;
@@ -363,6 +364,67 @@ function drawBoard(c, layout, m, hover, opts = {}) {
     const x = pad + i * (bw + 20), id = 'a:' + a.id, hot = a.enabled && hover === id;
     rr(c, x, by, bw, bh, 22, a.enabled ? (hot ? lighten(a.bg) : a.bg) : '#26324a');
     text(a.label, x + bw / 2, by + bh / 2, tall ? 40 : 44, a.enabled ? a.ink : '#5d6b82', 750, 'center', bw - 30);
+    if (a.enabled) regions.push({ id, x, y: by, w: bw, h: bh });
+  });
+  return regions;
+}
+
+/* Landscape phones: a full-width, two-column board with large text and buttons.
+   Left: activity, question, clock, lights and status. Right: settings cells and the actions. */
+function drawStrip(c, m, hover) {
+  const [W, H] = BOARD.strip, regions = [];
+  const font = (px, w = 600) => `${w} ${px}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  const text = (t, x, y, px, colour, w = 600, align = 'left', maxW = 0) => {
+    t = String(t || ''); c.font = font(px, w);
+    if (maxW) { let size = px; while (c.measureText(t).width > maxW && size > px * 0.62) { size -= 2; c.font = font(size, w); } while (c.measureText(t).width > maxW && t.length > 4) t = t.slice(0, -2).trimEnd() + '…'; }
+    c.fillStyle = colour; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(t, x, y);
+  };
+  c.clearRect(0, 0, W, H);
+  rr(c, 0, 0, W, H, 44, '#132033');
+  c.strokeStyle = '#2f4560'; c.lineWidth = 6; c.beginPath(); c.roundRect(3, 3, W - 6, H - 6, 42); c.stroke();
+  const L = 50, LW = 1060, R = 1150, RW = W - R - 50;
+  c.strokeStyle = '#24344c'; c.lineWidth = 4; c.beginPath(); c.moveTo(R - 45, 40); c.lineTo(R - 45, H - 40); c.stroke();
+
+  // Left column
+  text(m.title.toUpperCase(), L, 62, 36, '#79ddb8', 800, 'left', 520);
+  let cx = L + 560;
+  for (const chip of m.chips.slice(0, 2)) {
+    c.font = font(32, 650); const w = Math.min(LW - (cx - L), c.measureText(chip).width + 44);
+    if (w < 120) break;
+    rr(c, cx, 34, w, 56, 28, '#24344c'); text(chip, cx + w / 2, 62, 32, '#bfcfe8', 650, 'center', w - 26); cx += w + 14;
+  }
+  let size = 64; c.font = font(size, 750);
+  let lines = wrap(c, m.prompt || ' ', LW);
+  while (lines.length > 2 && size > 44) { size -= 4; c.font = font(size, 750); lines = wrap(c, m.prompt, LW); }
+  const top = m.big ? 200 : 150;
+  if (m.big) text(m.big, L, 140, 84, '#79ddb8', 850);
+  lines.slice(0, 3).forEach((l, i) => text(l, L, top + i * size * 1.16, size, '#e9edf7', 750));
+  if (m.extra) text(m.extra, L, top + Math.min(3, lines.length) * size * 1.16 + 4, 36, '#f2c66b', 650, 'left', LW);
+  if (m.clock) text(m.clock, L - 6, 520, 150, clockCss(m.signal), 850);
+  const on = lightsFor(m.signal);
+  ['g', 'a', 'r'].forEach((k, i) => {
+    c.save(); if (on[k]) { c.shadowColor = LIGHT_CSS[k]; c.shadowBlur = 40; }
+    c.globalAlpha = on[k] ? 1 : 0.22; c.beginPath(); c.arc(L + 640 + i * 130, 515, 50, 0, Math.PI * 2); c.fillStyle = LIGHT_CSS[k]; c.fill(); c.restore();
+  });
+  text(m.buzz || m.status, L, 640, 40, m.buzz ? '#f06d6d' : '#81dcb7', 750, 'left', LW);
+
+  // Right column: settings cells (up to two rows of three), then big buttons
+  const cells = m.settings.slice(0, 6), cols = Math.min(3, Math.max(1, cells.length)), ch = 128, gap = 16;
+  const cw = (RW - (cols - 1) * gap) / cols;
+  cells.forEach((cell, i) => {
+    const x = R + (i % cols) * (cw + gap), y = 40 + Math.floor(i / cols) * (ch + gap), id = 's:' + cell.id, hot = cell.enabled && hover === id;
+    rr(c, x, y, cw, ch, 20, hot ? '#2c4466' : '#1b2a42');
+    text(cell.label, x + 24, y + 36, 30, '#9dacc4', 700, 'left', cw - 64);
+    text(cell.value, x + 24, y + 88, 40, cell.enabled ? '#ffffff' : '#7d8aa0', 750, 'left', cw - 70);
+    if (cell.enabled) { text('›', x + cw - 32, y + ch / 2, 58, '#79ddb8', 700, 'center'); regions.push({ id, x, y, w: cw, h: ch }); }
+  });
+  if (!cells.length && m.cue) text(m.cue, R, 120, 36, '#ffe3a3', 650, 'left', RW);
+  const acts = m.actions.length ? m.actions : [{ id: '', label: 'Follow the timing lights', enabled: false, bg: '#26324a', ink: '#9dacc4' }];
+  const by = H - 200, bh = 160, bw = (RW - (acts.length - 1) * 20) / acts.length;
+  acts.forEach((a, i) => {
+    const x = R + i * (bw + 20), id = 'a:' + a.id, hot = a.enabled && hover === id;
+    rr(c, x, by, bw, bh, 26, a.enabled ? (hot ? lighten(a.bg) : a.bg) : '#26324a');
+    text(a.label, x + bw / 2, by + bh / 2, 56, a.enabled ? a.ink : '#5d6b82', 800, 'center', bw - 36);
     if (a.enabled) regions.push({ id, x, y: by, w: bw, h: bh });
   });
   return regions;
@@ -495,7 +557,8 @@ function fixedFrame() {
    It is built at distance 1 for a view half-height of 1, then x and y are scaled by tan(fov/2): same place on screen at any fov.
    Its bottom edge spans the screen; it tilts back like a lectern top, so its top edge is narrower. */
 function layoutBoard(pxW = 1000, pxH = 800) {
-  const layout = camera.aspect < 0.95 ? 'tall' : 'wide';
+  // Short landscape screens (phones on their side) get the full-width two-column board
+  const layout = pxH < 520 && camera.aspect > 1.45 ? 'strip' : camera.aspect < 0.95 ? 'tall' : 'wide';
   if (!board || boardLayout !== layout) {
     if (board) { board.rig.remove(board.pivot); board.tex.dispose(); }
     boardLayout = layout; boardKey = '';
@@ -510,9 +573,12 @@ function layoutBoard(pxW = 1000, pxH = 800) {
     if (!camera.parent) scene.add(camera);
     board = { rig, pivot, mesh, ctx: t.ctx, tex: t.tex, regions: [], ratio: H / W };
   }
-  const tall = layout === 'tall', tilt = tall ? 0.3 : 0.42, maxShare = tall ? 0.6 : 0.52;
+  const tall = layout === 'tall', strip = layout === 'strip';
+  const tilt = tall ? 0.3 : strip ? 0.5 : 0.42, maxShare = tall ? 0.6 : strip ? 0.58 : 0.52;
+  // The strip leaves the bottom-right corner free for ⚙ Settings (by shifting left) instead of rising above it
+  const reserve = strip ? (175 / pxW) * 2 * camera.aspect : 0;
   // Widest board whose top stays within maxShare of the screen height
-  let w = 2 * camera.aspect * 0.97, top = 1;
+  let w = 2 * camera.aspect * (strip ? 0.985 : 0.97) - reserve, top = 1;
   for (let i = 0; i < 60; i++) {
     const h = w * board.ratio;
     top = (-1 + h * Math.cos(tilt)) / (1 + h * Math.sin(tilt));
@@ -520,8 +586,8 @@ function layoutBoard(pxW = 1000, pxH = 800) {
     w *= 0.97;
   }
   // Keep the bottom-right corner clear for the ⚙ Settings button: if the board's bottom edge reaches it, raise the board.
-  const halfW = w / 2 / camera.aspect, gapPx = (1 - halfW) * pxW / 2, lift = gapPx < 170 ? (64 / pxH) * 2 : 0;
-  board.pivot.position.set(0, -1.01 + lift, -1); board.pivot.rotation.x = -tilt;
+  const halfW = w / 2 / camera.aspect, gapPx = (1 - halfW) * pxW / 2 + (strip ? 175 / 2 : 0), lift = gapPx < 170 ? (64 / pxH) * 2 : 0;
+  board.pivot.position.set(-reserve / 2, -1.01 + lift, -1); board.pivot.rotation.x = -tilt;
   top = (-1 + lift + w * board.ratio * Math.cos(tilt)) / (1 + w * board.ratio * Math.sin(tilt));
   board.mesh.scale.set(w, w, 1); board.mesh.position.set(0, (w * board.ratio) / 2, 0);
   boardTopNdc = top;

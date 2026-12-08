@@ -5,28 +5,27 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Impromptu Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2357ca9c'/%3E%3Cpath d='M16 7a4 4 0 0 0-4 4v5a4 4 0 0 0 8 0v-5a4 4 0 0 0-4-4Zm-7 9a7 7 0 0 0 14 0M16 23v3' stroke='%2308251b' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<script src="js/theme-init.js?v=5.7.0"></script>
-<link rel="stylesheet" href="css/app.css?v=5.7.0">
+<script src="js/theme-init.js?v=5.8.0"></script>
+<link rel="stylesheet" href="css/app.css?v=5.8.0">
 </head>
 <body>
 <div class="shell">
   <div class="header">
-    <div><div class="brand" id="brand" role="link" tabindex="0" title="Home">Impromptu <span>Studio</span></div><div class="muted tiny" id="tagline"></div></div>
+    <div><div class="brand" id="brand" role="link" tabindex="0" title="Back to all activities">Impromptu <span>Studio</span></div><div class="muted tiny" id="tagline"></div></div>
     <nav class="nav" aria-label="Main">
-      <button data-go="home" id="nav-home">⌂ Home</button>
       <button data-go="settings" id="nav-settings" class="settings-button" title="App settings" aria-label="App settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
     </nav>
   </div>
 
   <!-- HOME -->
   <main id="home">
-    <p class="home-intro">Pick an activity. Each one has its own <b>Play</b>, <b>Library</b>, <b>Progress</b> and <b>Settings</b>. Not sure? Try <b>Roulette</b>.</p>
+    <section id="home-progress" class="home-progress" aria-label="Your streak and improvement"></section>
+    <p class="home-intro">Pick an activity. Each one has its own <b>Play</b>, <b>Library</b> and <b>Progress</b>; options are in its <b>Set up your session</b> panel. Not sure? Try <b>Roulette</b>.</p>
     <div id="home-grid" class="home-grid"></div>
   </main>
 
   <!-- AREA BAR (shared by Impromptu Studio, every drill and Roulette) -->
   <div id="area-bar" class="area-bar hidden">
-    <button class="secondary" data-go="home">← Home</button>
     <h2 id="area-title"></h2>
     <div id="vr-buttons" class="vr-buttons hidden">
       <button class="primary hidden" id="vr-enter" title="Practise on a 3D stage in your headset">🥽 Enter VR</button>
@@ -35,7 +34,6 @@
       <button data-area-tab="play">Play</button>
       <button data-area-tab="library">Library</button>
       <button data-area-tab="progress">Progress</button>
-      <button data-area-tab="settings">Settings</button>
     </nav>
   </div>
 
@@ -50,6 +48,7 @@
             <label><span class="label">Difficulty</span><select id="difficulty"><option value="All">All levels</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
             <label><span class="label">Timing signals</span><select id="preset"></select></label>
             <label><span class="label">Speaking time</span><select id="duration"><option value="30">30 seconds</option><option value="60">1 minute</option><option value="90">90 seconds</option><option value="120" selected>2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option></select></label>
+            <label><span class="label">Question selection</span><select id="selection"><option value="new">Prefer unseen questions</option><option value="any">Fully random</option></select></label>
             <label><span class="label">Preparation time</span><select id="prep"><option value="0">None</option><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="60">1 minute</option></select></label>
             <label><span class="label">Rounds</span><select id="practice-rounds"><option value="1">1 round</option><option value="2">2 rounds</option><option value="3">3 rounds</option><option value="5">5 rounds</option><option value="10">10 rounds</option></select></label>
             <label class="inline-check" style="align-self:end;padding-bottom:12px"><input type="checkbox" id="auto-record"> Record and measure my speech</label>
@@ -63,6 +62,7 @@
             </div>
             <div class="note" id="theme-status">New topics are saved in this browser as their own deck under Topic category.</div>
           </div>
+          <details class="more-options"><summary>Your topic decks</summary><p class="muted tiny">Decks you generated from a theme. They are saved in this browser only.</p><div id="deck-list"></div></details>
           <div class="topic-label">Your topic <span id="topic-number"></span> <span id="round-chip" class="chip round-chip hidden"></span></div>
           <div id="topic" class="topic">Choose “New question” to begin.</div>
           <div class="chips"><span id="cat-chip" class="chip">Original practice topics</span><span id="level-chip" class="chip">All levels</span></div>
@@ -162,6 +162,11 @@
             </div>
             <div id="drill-setup-form" class="settings"></div>
             <p class="muted tiny" id="drill-intro-settings"></p>
+            <details class="more-options" id="drill-more"><summary>More options</summary>
+              <div id="drill-settings-form" class="settings"></div>
+              <p class="note" id="drill-settings-note"></p>
+              <div class="controls"><button class="secondary" id="drill-settings-reset">Restore this drill's defaults</button></div>
+            </details>
             <div class="topic-label">How it works <span class="chip" id="drill-intro-skill"></span></div>
             <p class="drill-summary" id="drill-intro-summary"></p>
             <ol class="list how-list" id="drill-intro-how"></ol>
@@ -290,13 +295,6 @@
     <div id="drill-progress-list"></div>
   </section>
 
-  <section id="drill-settings" class="panel settings-pane hidden">
-    <h2 id="drill-settings-title">Settings</h2>
-    <p class="muted tiny">Settings you will rarely change. They are saved on this device.</p>
-    <div id="drill-settings-form" class="settings"></div>
-    <p class="note" id="drill-settings-note"></p>
-    <div class="controls"><button class="secondary" id="drill-settings-reset">Restore this drill's defaults</button></div>
-  </section>
 
   <!-- LIBRARY -->
   <section id="library" class="panel hidden">
@@ -318,34 +316,22 @@
     <p class="muted tiny">History is stored in this browser only. Audio is never saved in history. Clearing browser data removes it.</p>
   </section>
 
-  <!-- IMPROMPTU SETTINGS -->
-  <section id="impromptu-settings" class="panel settings-pane hidden">
-    <h2>Impromptu Studio settings</h2>
-    <p class="muted tiny">Settings you will rarely change. Saved on this device. Category, difficulty, timing and rounds stay on the Play screen.</p>
-    <div class="setting-group"><h3>Practice</h3>
-      <div class="settings">
-        <label><span class="label">Audience type</span><select id="settings-audience-type" data-audience-pref="audienceType"></select></label><label><span class="label">Audience movement</span><select id="settings-audience-motion" data-audience-pref="audienceMotion"><option value="lively">Lively</option><option value="subtle">Subtle</option></select></label><label><span class="label">Audience size</span><select id="audience"><option value="0">No audience</option><option value="6">Small audience</option><option value="15">Large audience</option><option value="15c">Distracted audience</option></select></label>
-        <label><span class="label">Question selection</span><select id="selection"><option value="new">Prefer unseen questions</option><option value="any">Fully random</option></select></label>
-        <label><span class="label">Clock direction</span><select id="timer-direction"><option value="down">Count down</option><option value="up">Count up</option></select></label>
-      </div>
-      <label class="setting-check"><input id="live-reactions" type="checkbox"><span>Audience reacts to my pauses and flow while I speak</span></label>
-      <label class="setting-check"><input id="auto-save" type="checkbox"><span>Save every attempt to Progress automatically</span></label>
-    </div>
-    <div class="setting-group"><h3>Your topic decks</h3>
-      <p class="muted tiny">Decks you generated from a theme. They are saved in this browser only.</p>
-      <div id="deck-list"></div>
-    </div>
-    <div class="setting-group"><h3>AI coaching</h3>
-      <label class="setting-check"><input id="auto-ai" type="checkbox"><span>After each attempt, automatically transcribe and get AI coaching<br><span class="muted tiny">Sends that attempt's audio and transcript to the AI service. Off by default.</span></span></label>
-    </div>
-  </section>
-
   <!-- APP SETTINGS -->
   <section id="preferences" class="panel settings-pane hidden" aria-labelledby="settings-title">
     <h2 id="settings-title">⚙ App settings</h2>
-    <p class="muted">Settings that apply to the whole app. Each activity also has its own Settings tab. Saved on this device.</p>
+    <p class="muted">Settings that apply to every activity. Options for one activity are in its <b>Set up your session</b> panel. Saved on this device.</p>
     <div class="setting-group"><h3>Appearance</h3>
       <div class="theme-buttons" role="group" aria-label="Colour theme"><button class="secondary" id="theme-light" type="button">☀ Light</button><button class="secondary" id="theme-dark" type="button">☾ Dark</button><button class="secondary" id="theme-system" type="button">Use device setting</button></div>
+    </div>
+    <div class="setting-group"><h3>Audience</h3>
+      <div class="settings">
+        <label><span class="label">Audience type</span><select id="settings-audience-type" data-audience-pref="audienceType"></select></label><label><span class="label">Audience movement</span><select id="settings-audience-motion" data-audience-pref="audienceMotion"><option value="lively">Lively</option><option value="subtle">Subtle</option></select></label><label><span class="label">Audience size</span><select id="audience"><option value="0">No audience</option><option value="6">Small audience</option><option value="15">Large audience</option><option value="15c">Distracted audience</option></select></label>
+      </div>
+      <label class="setting-check"><input id="live-reactions" type="checkbox"><span>Audience reacts to my pauses and flow while I speak</span></label>
+    </div>
+    <div class="setting-group"><h3>Practice</h3>
+      <div class="settings"><label><span class="label">Clock direction</span><select id="timer-direction"><option value="down">Count down</option><option value="up">Count up</option></select></label></div>
+      <label class="setting-check"><input id="auto-save" type="checkbox"><span>Save every attempt to Progress automatically</span></label>
     </div>
     <div class="setting-group"><h3>Sound</h3>
       <label class="setting-check"><input id="sound" type="checkbox"><span>Play sounds (drill buzzer and start beep)</span></label>
@@ -355,7 +341,8 @@
     </div>
     <div class="setting-group"><h3>AI features and privacy</h3>
       <div class="api-panel"><div id="api-status" class="note" aria-live="polite">Checking optional AI service…</div></div>
-      <p class="muted tiny">Offline practice and drills work without AI. Audio and transcripts are sent only when you press an AI button, or turn on automatic coaching in Impromptu Studio → Settings.</p>
+      <p class="muted tiny">Offline practice and drills work without AI. Audio and transcripts are sent only when you press an AI button, or turn on automatic coaching below.</p>
+      <label class="setting-check"><input id="auto-ai" type="checkbox"><span>After each attempt, automatically transcribe and get AI coaching<br><span class="muted tiny">Sends that attempt's audio and transcript to the AI service. Off by default.</span></span></label>
       <h3 style="margin-top:22px">Use my own AI account</h3>
       <p class="muted tiny">Add your own OpenAI API key so AI features run on your account and are billed by OpenAI to you. The key is kept in this browser and sent only to this app's server with each AI request; the server does not store or log it. Create a key, and set a spending limit, in your OpenAI account. Never share your key with anyone.</p>
       <div class="theme-row">
@@ -386,25 +373,25 @@
   <div class="foot" id="foot"></div>
 </div>
 <div id="toast" role="status"></div>
-<script src="js/config.js?v=5.7.0"></script>
-<script src="data/topics.js?v=5.7.0"></script>
-<script src="js/timing.js?v=5.7.0"></script>
-<script src="js/analysis.js?v=5.7.0"></script>
-<script src="js/text.js?v=5.7.0"></script>
-<script src="js/feedback.js?v=5.7.0"></script>
-<script src="js/history.js?v=5.7.0"></script>
-<script src="js/structures.js?v=5.7.0"></script>
-<script src="js/drills-data.js?v=5.7.0"></script>
-<script src="js/usage.js?v=5.7.0"></script>
-<script src="js/custom-topics.js?v=5.7.0"></script>
-<script src="js/libraries.js?v=5.7.0"></script>
-<script src="js/ui.js?v=5.7.0"></script>
-<script src="js/audio.js?v=5.7.0"></script>
-<script src="js/ai.js?v=5.7.0"></script>
-<script src="js/audience.js?v=5.7.0"></script>
-<script src="js/practice.js?v=5.7.0"></script>
-<script src="js/drills.js?v=5.7.0"></script>
-<script src="js/stage.js?v=5.7.0"></script>
-<script src="js/app.js?v=5.7.0"></script>
+<script src="js/config.js?v=5.8.0"></script>
+<script src="data/topics.js?v=5.8.0"></script>
+<script src="js/timing.js?v=5.8.0"></script>
+<script src="js/analysis.js?v=5.8.0"></script>
+<script src="js/text.js?v=5.8.0"></script>
+<script src="js/feedback.js?v=5.8.0"></script>
+<script src="js/history.js?v=5.8.0"></script>
+<script src="js/structures.js?v=5.8.0"></script>
+<script src="js/drills-data.js?v=5.8.0"></script>
+<script src="js/usage.js?v=5.8.0"></script>
+<script src="js/custom-topics.js?v=5.8.0"></script>
+<script src="js/libraries.js?v=5.8.0"></script>
+<script src="js/ui.js?v=5.8.0"></script>
+<script src="js/audio.js?v=5.8.0"></script>
+<script src="js/ai.js?v=5.8.0"></script>
+<script src="js/audience.js?v=5.8.0"></script>
+<script src="js/practice.js?v=5.8.0"></script>
+<script src="js/drills.js?v=5.8.0"></script>
+<script src="js/stage.js?v=5.8.0"></script>
+<script src="js/app.js?v=5.8.0"></script>
 </body>
 </html>

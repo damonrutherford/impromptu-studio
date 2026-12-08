@@ -85,7 +85,6 @@
     if (tab === 'play') { if (D.phase === 'idle' && D.view === 'intro') renderIntro(); audience.render(); $('drill-audience-select').value = String(prefs.get('audience')); renderGuide(); }
     if (tab === 'library') renderLibrary();
     if (tab === 'progress') renderProgress();
-    if (tab === 'settings') renderSettings();
   }
 
   /* ---------- Play: intro ---------- */
@@ -112,8 +111,9 @@
     } else {
       $('drill-rounds-wrap').classList.remove('hidden');
       $('drill-start').textContent = '▶ Play';
-      $('drill-intro-settings').textContent = `Each round: ${def.perRound(p)}. Your choices are saved for next time; more options in Settings.`;
+      $('drill-intro-settings').textContent = `Each round: ${def.perRound(p)}. Your choices are saved for next time.`;
     }
+    renderSettings();
   }
 
   function renderWheel(el, landed) {
@@ -292,12 +292,10 @@
     if (D.phase === 'prep') { text = `Thinking time · ${Math.ceil(remaining)}s left`; $('drill-clock').textContent = timing.clockText(Math.floor(elapsed), D.total, dir); }
     else if (D.phase === 'gap') { text = `Next question in ${Math.ceil(remaining)}s`; $('drill-clock').textContent = timing.mmss(Math.ceil(remaining)); }
     else if (D.phase === 'speaking') {
-      const t = D.signals, isImp = !!(D.stage && D.stage.signals);
       $('drill-clock').textContent = timing.clockText(Math.floor(elapsed), D.total, dir);
-      if (elapsed >= t.red) { colour = 'red'; text = 'Red · time is up'; }
-      else if (elapsed >= t.amber) { colour = 'amber'; text = `Amber · start wrapping up (${Math.ceil(remaining)}s left)`; }
-      else if (elapsed >= t.green) { colour = 'green'; text = isImp ? 'Green · minimum time reached' : `Green · halfway (${Math.ceil(remaining)}s left)`; }
-      else { colour = 'neutral'; text = `Speaking · green ${timing.mmss(t.green)} · amber ${timing.mmss(t.amber)} · red ${timing.mmss(t.red)}`; }
+      // Green, then orange for the final stretch, red at time (shared with Impromptu Studio: timing.colourAt)
+      const c = timing.colourAt(elapsed, D.signals.red);
+      colour = c.colour; text = c.label;
     }
     fill.style.width = pct + '%';
     fill.className = 'timer-fill ' + colour;
@@ -337,7 +335,7 @@
       id: r.entryId, type: 'drill', drillId: r.drillId, name: r.def.name, date: r.date, points: r.score.points, headline: r.score.headline,
       sessionId: S.id, round: r.round, rounds: S.total, via: S.roulette || S.viaSpin ? 'roulette' : undefined,
       prompts: r.results.map((x) => x.prompt), transcript: r.results.map((x) => x.transcript).join(' ').trim(),
-      answers: r.results.map((x) => ({ prompt: x.prompt, confidence: x.confidence ?? null, ai: x.ai?.overall ?? null })),
+      answers: r.results.map((x) => { const m = answerMetrics(x); return { prompt: x.prompt, confidence: x.confidence ?? null, ai: x.ai?.overall ?? null, seconds: m.elapsedS, pauses: m.pauseCount ?? null, words: m.words, fillers: m.words ? m.fillers : null }; }),
       confidence: avgConfidence(r.results),
       audio: { firstSpeechMs: r.score.latencyMs ?? r.results[0].audio.firstSpeechMs, pauseCount: r.results.reduce((a, x) => a + x.audio.pauseCount, 0) }
     });
@@ -668,12 +666,10 @@
   /* ---------- Settings ---------- */
   function renderSettings() {
     const area = D.area, def = defOf(area), p = paramsOf(area);
-    $('drill-settings-title').textContent = `${def.name} settings`;
+    $('drill-more').classList.toggle('hidden', !def.params.some((q) => !q.setup));
     $('drill-settings-form').innerHTML = def.params.filter((q) => !q.setup).map((q) => `<label><span class="label">${esc(q.label)}</span><select data-param="${q.id}">`
       + q.options.map(([v, l]) => `<option value="${esc(String(v))}"${v === p[q.id] ? ' selected' : ''}>${esc(l)}</option>`).join('') + `</select>${q.help ? `<span class="note">${esc(q.help)}</span>` : ''}</label>`).join('');
-    const onPlay = def.params.filter((q) => q.setup).map((q) => q.label.toLowerCase()).join(', ');
-    $('drill-settings-note').textContent = (onPlay ? `Change ${onPlay} and rounds in “Set up your session” on the Play tab. ` : '')
-      + (area === 'roulette' ? 'Each drill Roulette lands on uses that drill’s own setup; the Impromptu round uses topics from Impromptu Studio’s library.'
+    $('drill-settings-note').textContent = (area === 'roulette' ? 'Each drill Roulette lands on uses that drill’s own setup; the Impromptu round uses topics from Impromptu Studio’s library.'
         : def.params.some((q) => q.id === 'questions' || q.id === 'words') ? `Each round: ${def.perRound(p)}.` : `This drill uses one prompt per round (${def.perRound(p)}); choose more rounds to play more.`);
   }
 

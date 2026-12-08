@@ -28,10 +28,18 @@ test('timing: auto thresholds and club preset', () => {
 
 test('timing: signal colours and overtime clock', () => {
   const t = timing.thresholds('club');
-  assert.equal(timing.signal('speaking', 30, t).colour, 'neutral');
-  assert.equal(timing.signal('speaking', 60, t).colour, 'green');
-  assert.equal(timing.signal('speaking', 95, t).colour, 'amber');
+  // Green while speaking, orange (internally 'amber') for the final 15 s, red once time is up
+  assert.equal(timing.signal('speaking', 0, t).colour, 'green');
+  assert.equal(timing.signal('speaking', 104, t).colour, 'green');
+  assert.equal(timing.signal('speaking', 105, t).colour, 'amber');
+  assert.equal(timing.signal('speaking', 119, t).colour, 'amber');
+  assert.equal(timing.signal('speaking', 120, t).colour, 'red');
   assert.equal(timing.signal('speaking', 125, t).colour, 'red');
+  // Short drill answers: orange for the last third instead of 15 s
+  assert.equal(timing.warnWindow(20), 7);
+  assert.equal(timing.colourAt(12, 20).colour, 'green');
+  assert.equal(timing.colourAt(14, 20).colour, 'amber');
+  assert.equal(timing.colourAt(20, 20).colour, 'red');
   assert.equal(timing.clockText(125, 120, 'down'), '+00:05');
   assert.equal(timing.clockText(20, 120, 'down'), '01:40');
   assert.equal(timing.clockText(20, 120, 'up'), '00:20');
@@ -320,4 +328,30 @@ test('tiles: graded like Impromptu Studio', () => {
   const w = FB.tiles({ firstSpeechMs: 8000, pauseCount: 5, longestPauseMs: 5000, elapsedS: 10, onTime: false, wpm: 200, words: 30, fillers: 2, possibleFillers: 1 });
   assert.deepEqual(w.map((x) => x.cls), ['warn', 'warn', 'warn', 'warn', 'warn', '']);
   assert.equal(w[5].value, '2 + 1?');
+});
+
+/* ---------- Streak and improvement ---------- */
+test('streak: days in a row, kept alive until a whole day is missed', () => {
+  const now = new Date('2026-12-10T09:00:00');
+  const at = (daysAgo, type = 'practice') => { const d = new Date(now); d.setDate(d.getDate() - daysAgo); return { type, date: d.toISOString() }; };
+  let s = history.streak([at(0), at(1), at(1, 'drill'), at(2), at(5), at(6), at(7), at(8)], now);
+  assert.deepEqual([s.current, s.best, s.today, s.totalDays], [3, 4, true, 7]);
+  assert.equal(s.recent.length, 14); assert.equal(s.recent[13].on, true); assert.equal(s.recent[10].on, false);
+  s = history.streak([at(1), at(2)], now); // nothing yet today: the streak is still alive
+  assert.deepEqual([s.current, s.today], [2, false]);
+  s = history.streak([at(2), at(3)], now); // missed yesterday
+  assert.equal(s.current, 0); assert.equal(s.best, 2);
+  assert.equal(history.streak([{ type: 'drill-session', date: now.toISOString() }], now).current, 0); // session summaries don't count twice
+});
+test('improvement: first attempts compared with the latest', () => {
+  const day = (i) => new Date(Date.UTC(2026, 10, 1 + i)).toISOString();
+  const list = [];
+  for (let i = 0; i < 10; i++) list.push({ type: 'practice', date: day(i), confidence: 50 + i * 4, aiScore: i < 3 ? null : 60 + i, speakingSeconds: 60, words: 120, fillers: 10 - i, audio: { pauseCount: 6 - Math.floor(i / 2) } });
+  for (let i = 0; i < 6; i++) list.push({ type: 'drill', drillId: 'rapidFire', date: day(i), points: 40 + i * 5, answers: [] });
+  const imp = history.improvement(list.reverse()); // stored newest first
+  assert.equal(imp.confidence.first, 58); assert.equal(imp.confidence.last, 78); assert.equal(imp.confidence.change, 20);
+  assert.equal(imp.ai.count, 7);
+  assert.ok(imp.pauses.change < 0 && imp.fillers.change < 0);
+  assert.equal(Math.round(imp.points.pct), 33); // (60-45)/45
+  assert.equal(history.improvement([]).confidence, null);
 });

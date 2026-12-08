@@ -113,6 +113,71 @@
     };
   }
 
+  /* ---------- Streak: days in a row with any practice (local dates) ---------- */
+  const pad = (n) => String(n).padStart(2, '0');
+  const dayKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
+  const practised = (x) => x.type === 'practice' || x.type === 'drill';
+  /** { current, best, today, totalDays, recent: [{ key, on }] } — a streak stays alive until a whole day is missed. */
+  function streak(list, now = new Date()) {
+    const days = new Set(list.filter(practised).map((x) => dayKey(x.date)));
+    const d = new Date(now); d.setHours(12, 0, 0, 0);
+    const today = days.has(dayKey(d));
+    if (!today) d.setDate(d.getDate() - 1);
+    let current = 0;
+    while (days.has(dayKey(d))) { current++; d.setDate(d.getDate() - 1); }
+    let best = 0, run = 0, prev = null;
+    for (const k of [...days].sort()) {
+      const t = new Date(k + 'T12:00:00');
+      run = prev && Math.round((t - prev) / 86400000) === 1 ? run + 1 : 1;
+      best = Math.max(best, run); prev = t;
+    }
+    const recent = [];
+    for (let i = 13; i >= 0; i--) { const x = new Date(now); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - i); recent.push({ key: dayKey(x), on: days.has(dayKey(x)) }); }
+    return { current, best: Math.max(best, current), today, totalDays: days.size, recent };
+  }
+
+  /* ---------- Improvement: your first attempts compared with your latest ---------- */
+  const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  /** Compares the mean of your first few values with your latest few (needs at least 6). */
+  function trend(values) {
+    if (values.length < 6) return null;
+    const n = Math.min(5, Math.floor(values.length / 2));
+    const first = mean(values.slice(0, n)), last = mean(values.slice(-n));
+    return { first, last, change: last - first, count: values.length };
+  }
+  function improvement(list) {
+    const chron = list.filter(practised).slice().sort((a, b) => new Date(a.date) - new Date(b.date));
+    const conf = [], ai = [], pauses = [], fillers = [];
+    for (const x of chron) {
+      if (x.type === 'practice') {
+        if (typeof x.confidence === 'number') conf.push(x.confidence);
+        if (typeof x.aiScore === 'number') ai.push(x.aiScore);
+        const min = (x.speakingSeconds || 0) / 60;
+        if (x.audio && typeof x.audio.pauseCount === 'number' && min >= 1 / 3) pauses.push(x.audio.pauseCount / min);
+        if (x.words > 0 && typeof x.fillers === 'number' && min >= 1 / 3) fillers.push(x.fillers / min);
+      } else {
+        if (typeof x.confidence === 'number') conf.push(x.confidence);
+        for (const a of x.answers || []) {
+          if (typeof a.ai === 'number') ai.push(a.ai);
+          const min = (a.seconds || 0) / 60;
+          if (typeof a.pauses === 'number' && min >= 1 / 6) pauses.push(a.pauses / min);
+          if (a.words > 0 && typeof a.fillers === 'number' && min >= 1 / 6) fillers.push(a.fillers / min);
+        }
+      }
+    }
+    // Game points differ between drills, so compare each drill with itself, then average the % change
+    const byDrill = {};
+    for (const x of chron) if (x.type === 'drill' && typeof x.points === 'number') (byDrill[x.drillId] = byDrill[x.drillId] || []).push(x.points);
+    const pcts = Object.values(byDrill).filter((p) => p.length >= 4).map((p) => {
+      const n = Math.min(3, Math.floor(p.length / 2)), first = mean(p.slice(0, n)), last = mean(p.slice(-n));
+      return ((last - first) / Math.max(1, first)) * 100;
+    });
+    return {
+      confidence: trend(conf), ai: trend(ai), pauses: trend(pauses), fillers: trend(fillers),
+      points: pcts.length ? { pct: mean(pcts), drills: pcts.length } : null
+    };
+  }
+
   function rouletteStats(list) {
     const s = list.filter((x) => x.type === 'roulette-session');
     const avgs = s.map((x) => x.average).filter((n) => typeof n === 'number');
@@ -121,6 +186,6 @@
     return { sessions: s.length, best: avgs.length ? Math.max(...avgs) : null, recentAvg: avgs.length ? avgs.slice(0, 5).reduce((a, b) => a + b, 0) / Math.min(5, avgs.length) : null, drillCounts, lastPlayed: s[0] ? s[0].date : null };
   }
 
-  App.history = { SCHEMA, read, write, upsert, remove, insights, migrateLegacy, drillStats, rouletteStats };
+  App.history = { SCHEMA, read, write, upsert, remove, insights, migrateLegacy, drillStats, rouletteStats, streak, improvement, trend };
   if (typeof module !== 'undefined') module.exports = App.history;
 })(typeof window !== 'undefined' ? window : globalThis);

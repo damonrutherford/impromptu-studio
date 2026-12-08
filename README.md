@@ -1,5 +1,19 @@
 # Impromptu Studio 5.1
 
+## What's new in 5.8
+
+- **No more per-activity Settings tab.** Activities have **Play**, **Library** and **Progress**.
+  - Impromptu Studio's question selection and your topic decks are in its **Set up your session** panel.
+  - Each drill's less-used options (such as the gap between questions) are under **More options** in its set-up panel, with **Restore this drill's defaults**.
+  - Old links to a Settings tab open the Play screen.
+- **Global settings live under the ⚙ cog:** audience type, movement and size, live reactions, clock direction, auto-save and automatic AI coaching, along with appearance, sound, captions, AI, theatre and VR.
+- **The logo is the way home.** Both Home buttons are gone; click **Impromptu Studio** at the top left to return to the activity picker.
+- **Simpler timeline colours** everywhere (bar, clock, board lights, VR): **green** while you speak, **orange** for the final 15 seconds (or the last third of a short drill answer), **red** once time is up. The speaking-time "minimum" is still used to grade whether you finished early.
+- **Landscape phones get a two-column board** across the bottom of the theatre. The left column holds the question, clock, lights and status; the right holds the settings and large buttons. Text and buttons are about twice the size, and the audience stays in view.
+- **Streak and improvement on the home screen:**
+  - your current streak (days in a row with any practice), best streak and the last 14 days;
+  - **How you've improved:** Speaking confidence, AI score, drill points (average % change per drill), long pauses per minute and filler words per minute. Each compares your first attempts with your latest, once there are at least 6.
+
 ## What's new in 5.7
 
 - **AI items for every drill library.** Each drill's Library tab has *Add … from a theme (AI)*: type a theme (for example "the sea") and choose how many. The AI writes the right kind of item for the list you are viewing: questions for Rapid Fire and Bridge It, topics for No-Hesitation, debate questions for Flip Side, story words for Three-Word Story and key messages for Bridge It. New items are marked **Mine**.

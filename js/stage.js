@@ -12,7 +12,7 @@
   const txt = (id) => ($(id)?.textContent || '').trim();
   const usable = (el) => !!el && !el.disabled && !el.classList.contains('hidden') && !el.closest('.hidden');
   const clean = (s) => String(s || '').trim().replace(/^[▶■↺✓🎲↻→]\s*/u, '').replace(/\s*→$/u, '');
-  const SIGNAL_TEXT = { prep: 'Preparing', neutral: 'Speaking', green: 'Green', amber: 'Amber', red: 'Red', idle: '' };
+  const SIGNAL_TEXT = { prep: 'Preparing', neutral: 'Speaking', green: 'Green', amber: 'Orange', red: 'Red', idle: '' };
   const COLOURS = { go: ['#57ca9c', '#08251b'], start: ['#36578a', '#ffffff'], stop: ['#a8503f', '#ffffff'], plain: ['#3b4a63', '#ffffff'] };
 
   let el = null, reopen = null, openFor = null, dismissed = false, lastRoute = '', moved = [], lastKey = '', current = null;
