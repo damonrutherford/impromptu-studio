@@ -259,68 +259,72 @@ body.vr-open{overflow:hidden}
 @media(prefers-reduced-motion:reduce){.k-robots .antenna::after{animation:none}}
 
 
-/* Full-screen audience view (desktop and phones): the hall on top, the lectern top anchored to the bottom */
+/* Theatre view (desktop and phones): the hall fills the screen; the information board is anchored to the bottom.
+   With 3D, the board is drawn in the scene (js/vr.js) and the HTML board below is kept off-screen for keyboards
+   and screen readers. Without 3D, the HTML board is shown and the 2D audience sits above it. */
 body.stage-open{overflow:hidden}
 .stage-view{position:fixed;inset:0;z-index:55;display:none;flex-direction:column;background:#0b0f16;color:#e9edf7}
 .stage-view.open{display:flex}
 .stage-hall{position:relative;flex:1;min-height:110px;display:flex;align-items:center;justify-content:center;overflow:hidden;
-  background:radial-gradient(ellipse at 50% 35%,#3a2a35 0,#1d1a24 55%,#0b0f16 100%);padding-top:env(safe-area-inset-top)}
+  background:radial-gradient(ellipse at 50% 35%,#3a2a35 0,#1d1a24 55%,#0b0f16 100%)}
 .stage-3d{display:none;position:absolute;inset:0}
-.stage-3d canvas{display:block;width:100%;height:100%}
+.stage-3d canvas{display:block;width:100%;height:100%;touch-action:manipulation}
 .stage-view.is3d .stage-3d{display:block}
 .stage-view.is3d .stage-slot{display:none}
 .stage-slot{width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:10px}
 .stage-slot .audience{margin:0;flex:0 0 auto;height:118px;padding-top:10px;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
-.stage-big{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-size:clamp(38px,7vw,72px);font-weight:850;color:#79ddb8;text-shadow:0 2px 12px #000}
-/* The lectern top: wooden frame with a brass lip, navy control panel inside */
-.stage-desk{flex:0 0 auto;background:linear-gradient(#5a3d27,#4a3220);border-top:3px solid #d8b26a;box-shadow:0 -10px 30px rgba(0,0,0,.45);
-  padding:10px 12px max(10px,env(safe-area-inset-bottom))}
-.desk-inner{max-width:1100px;margin:0 auto;background:#132033;border:3px solid #2f4560;border-radius:20px;padding:12px 18px 14px;display:flex;flex-direction:column;gap:6px}
+.stage-vr{position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;z-index:2;font-size:14px;font-weight:700;border-radius:10px;padding:7px 14px;
+  background:#57ca9c;color:#08251b;border:1px solid #57ca9c}
+.stage-vr:disabled{background:rgba(20,26,38,.75);color:#cfd8e3;border-color:#cfd8e3;opacity:.85;cursor:not-allowed}
+.stage-view.is3d .stage-desk{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+/* HTML board: same layout and colours as the 3D board */
+.stage-desk{flex:0 0 auto;padding:8px 10px max(8px,env(safe-area-inset-bottom))}
+.desk-inner{max-width:1100px;margin:0 auto;background:#132033;border:3px solid #2f4560;border-radius:22px;padding:12px 18px 14px;display:flex;flex-direction:column;gap:6px}
 .desk-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .stage-title{font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#79ddb8;margin-right:auto}
 .stage-chips{display:flex;gap:6px;flex-wrap:wrap}
 .stage-chips span{background:#24344c;color:#bfcfe8;border-radius:99px;padding:3px 11px;font-size:12px;font-weight:600}
 .stage-buzz{color:#f06d6d;font-weight:800}
 .stage-buzz:empty{display:none}
+.desk-settings{background:#24344c;color:#e9edf7;border:0;border-radius:99px;padding:6px 14px;font-weight:750;font-size:14px}
+.stage-big{font-size:clamp(34px,6vw,60px);font-weight:850;color:#79ddb8;line-height:1}
 .stage-prompt{font-size:clamp(18px,2.5vw,30px);font-weight:750;line-height:1.22;color:#e9edf7}
 .stage-extra{font-size:clamp(13px,1.5vw,17px);color:#f2c66b;white-space:pre-line}
 .stage-extra:empty{display:none}
-.desk-row{display:flex;align-items:center;gap:16px}
-.desk-row.no-clock .stage-clock{display:none}
-.stage-clock{font-size:clamp(36px,5.5vw,60px);font-weight:820;font-variant-numeric:tabular-nums;line-height:1;color:#fff;transition:color .25s}
+.desk-row{display:flex;align-items:center;gap:16px;justify-content:space-between}
+.desk-row.no-clock .stage-clock{visibility:hidden}
+.stage-clock{font-size:clamp(40px,6vw,64px);font-weight:820;font-variant-numeric:tabular-nums;line-height:1;color:#fff;transition:color .25s}
 .stage-view[data-signal="green"] .stage-clock{color:#57db84}.stage-view[data-signal="amber"] .stage-clock{color:#eeba52}.stage-view[data-signal="red"] .stage-clock{color:#f06d6d}
-.desk-status{flex:1;min-width:0}
+.desk-lights{display:flex;gap:12px}
+.desk-lights i{width:30px;height:30px;border-radius:50%;opacity:.22;transition:opacity .25s,box-shadow .25s}
+.desk-lights .g{background:#57db84}.desk-lights .a{background:#eeba52}.desk-lights .r{background:#f06d6d}
+.desk-lights .g.on{opacity:1;box-shadow:0 0 18px #57db84}.desk-lights .a.on{opacity:1;box-shadow:0 0 18px #eeba52}.desk-lights .r.on{opacity:1;box-shadow:0 0 20px #f06d6d}
 .stage-label{font-size:15px;font-weight:700;color:#81dcb7}
 .stage-cue{font-size:14px;color:#ffe3a3}
 .stage-cue:empty{display:none}
 .stage-react #react-message,.stage-react #drill-react-message{font-size:13px;color:#cfe0ff;min-height:0;margin:0;text-align:left}
-.desk-lights{display:flex;gap:10px}
-.desk-lights i{width:28px;height:28px;border-radius:50%;opacity:.22;transition:opacity .25s,box-shadow .25s}
-.desk-lights .g{background:#57db84}.desk-lights .a{background:#eeba52}.desk-lights .r{background:#f06d6d}
-.desk-lights .g.on{opacity:1;box-shadow:0 0 18px #57db84}.desk-lights .a.on{opacity:1;box-shadow:0 0 18px #eeba52}.desk-lights .r.on{opacity:1;box-shadow:0 0 20px #f06d6d}
-.stage-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
-.stage-actions button{flex:1 1 0;min-height:48px;font-size:16px;font-weight:750;border-radius:14px;padding:8px 18px}
-#stage-primary{background:#57ca9c;color:#08251b;border-color:#57ca9c}
-#stage-secondary{background:#36578a;color:#fff;border-color:#36578a}
-#stage-exit{flex:0 1 auto;background:transparent;color:#bfcfe8;border-color:#2f4560}
+.desk-cells{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.desk-cells:empty{display:none}
+.desk-cells button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:#1b2a42;color:#fff;border:0;border-radius:12px;padding:8px 12px;text-align:left;position:relative}
+.desk-cells button::after{content:'›';position:absolute;right:10px;top:50%;transform:translateY(-50%);color:#79ddb8;font-size:22px;font-weight:700}
+.desk-cells button:disabled{color:#7d8aa0}.desk-cells button:disabled::after{content:''}
+.desk-cells small{color:#9dacc4;font-size:11px;font-weight:700}
+.desk-cells b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;padding-right:12px}
+.stage-actions{display:flex;gap:10px;flex-wrap:wrap}
+.stage-actions button{flex:1 1 0;min-height:50px;font-size:16px;font-weight:750;border-radius:14px;padding:8px 14px;background:var(--bg);color:var(--ink);border:0}
+.stage-actions button:disabled{background:#26324a;color:#5d6b82}
 #stage-reopen{position:fixed;right:16px;bottom:max(16px,env(safe-area-inset-bottom));z-index:50;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 @media (max-width:640px){
-  .stage-desk{padding:8px 8px max(8px,env(safe-area-inset-bottom))}
   .desk-inner{padding:10px 12px 12px;border-radius:16px}
-  .desk-lights i{width:20px;height:20px}
-  .desk-row{flex-wrap:wrap;row-gap:4px}
-  .desk-lights{margin-left:auto}
-  .desk-status{order:3;flex-basis:100%}
-  .stage-actions button{min-height:52px;font-size:17px}
-  #stage-exit{flex-basis:100%;min-height:42px;font-size:15px}
+  .desk-lights i{width:22px;height:22px}
+  .desk-cells{grid-template-columns:repeat(3,1fr)}
+  .stage-actions button{min-height:52px;font-size:15px}
 }
 @media (max-height:520px){
   .desk-inner{padding:6px 12px 8px;gap:3px}
   .stage-prompt{font-size:16px}
   .stage-clock{font-size:30px}
-  .desk-lights i{width:18px;height:18px}
-  .stage-actions{margin-top:2px}
-  .stage-actions button{min-height:38px;padding:4px 14px;font-size:15px}
-  #stage-exit{flex-basis:auto}
+  .desk-cells button{padding:4px 10px}
+  .stage-actions button{min-height:38px}
   .stage-cue,.stage-react{display:none}
 }

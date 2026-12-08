@@ -1,5 +1,20 @@
 # Impromptu Studio 5.1
 
+## What's new in 5.6
+
+- **Every Play screen opens in the theatre** on computers and phones. You're on stage in front of your audience straight away, with no separate page to set up first.
+- **A new information board**, laid out like a club timing board:
+  - **Top:** the activity name and question.
+  - **Middle:** a large clock that turns green, amber or red, the status line, and the three timing lights.
+  - **Settings row:** a cell for each of the activity's settings. Impromptu shows Category, Difficulty, Speaking time, Preparation and Audience; each drill shows its own set-up choices, Rounds and Audience. Tap a cell to step through its choices; cells lock while you speak.
+  - **Bottom:** the action buttons (New question / Start / Finish, or Play / Stop / Next round in drills).
+- **Board placement:** the board is drawn in 3D, tilted like a lectern top, and anchored to the bottom of the screen. The camera frames the audience in the space above it, so nobody sits behind it.
+- **⚙ Settings** (on the board, or Esc) opens the full page: set-up, response structures, the library, progress and full results with coaching. **🎭 Back to the theatre** returns you.
+- **Keyboard shortcuts:** Enter = main action, N = New question / second action.
+- **The VR button is always shown.** On a headset it reads **🥽 Enter VR**. Elsewhere it shows a greyed **VR not supported**, with a tip explaining why.
+- **In VR** the lectern shows the same board. Point at a setting or button and pull the trigger to press it; the trigger still does the main action when you are not pointing at the board, and grip does the second action.
+- **Without 3D graphics**, the same board is shown flat at the bottom of the screen, with the 2D audience above it.
+
 ## What's new in 5.5
 
 - **A theatre hall.** The 3D scene is rebuilt as a small theatre: a wooden stage with a gold edge, carpet, side walls and a curtain behind you. The audience sits in four raked rows of red theatre seats (32 seats), filling the front row first from the centre outwards. All audience types still work.
@@ -54,7 +69,7 @@
   - You don't move around (no locomotion), the horizon stays level and the room stays fixed.
   - Reduced-motion settings are respected.
   - **Settings → VR → "I practise seated"** lowers the view for seated practice.
-- **Computers and phones:** pressing Play opens the full-screen audience view: the same room with a fixed camera (see 5.4).
+- **Computers and phones:** every Play screen opens in the theatre, with the information board along the bottom (see 5.6).
 - **How it works:** the practice and drill engines are unchanged. VR is a second presentation layer (`js/vr.js`) that mirrors the Play screen, so every feature, setting and score stays the same in 2D and VR.
 - **Three.js r187** (MIT licence) is included in `js/three.module.js` and `js/three.core.js`. It loads only when you open VR or the 3D preview; on a headset it is fetched in the background as soon as VR is detected.
 
@@ -184,7 +199,7 @@ Practise impromptu speaking and train quick thinking: timed questions, measured 
 
 **Drills tab** (new): five short games built on one shared engine (`js/audience.js      shared virtual audience (Impromptu + drills)
 js/vr.js            WebXR stage for headsets (ES module, loads Three.js on demand)
-js/stage.js         full-screen audience view on computers and phones (VR room with a fixed camera, 2D fallback)
+js/stage.js         theatre view and the shared information-board model (3D board in vr.js, 2D fallback here)
 js/three.*.js       Three.js r187 (MIT)
 js/drills-data.js`):
 

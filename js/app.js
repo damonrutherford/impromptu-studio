@@ -49,7 +49,7 @@
     else {
       $('area-bar').classList.remove('hidden');
       document.querySelectorAll('#area-tabs [data-area-tab]').forEach((b) => b.setAttribute('aria-current', b.dataset.areaTab === next.tab ? 'page' : 'false'));
-      $('vr-buttons').classList.toggle('hidden', next.tab !== 'play' || !VR.webgl);
+      $('vr-buttons').classList.toggle('hidden', next.tab !== 'play');
       if (next.area === 'impromptu') {
         $('area-title').textContent = '🎤 Impromptu Studio';
         $(IMPROMPTU_TABS[next.tab]).classList.remove('hidden');
@@ -229,10 +229,20 @@
   try { const c = document.createElement('canvas'); VR.webgl = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { VR.webgl = false; }
   const loadVR = () => (VR.mod ? Promise.resolve(VR.mod) : import(new URL('js/vr.js?v=' + App.config.version, location.href).href).then((m) => (VR.mod = m)));
   App.vrModule = () => loadVR();
+  // The VR button is always shown. On devices that can't do VR it is greyed out and says why.
+  function showVRButton(ok, why) {
+    const b = $('vr-enter');
+    b.classList.remove('hidden');
+    b.disabled = !ok;
+    b.textContent = ok ? '🥽 Enter VR' : 'VR not supported';
+    b.title = ok ? 'Practise on a 3D stage in your headset' : why;
+  }
   async function detectXR() {
-    if (location.protocol === 'file:' || !window.isSecureContext || !navigator.xr) return;
+    showVRButton(false, 'Checking for a VR headset…');
+    if (location.protocol === 'file:' || !window.isSecureContext) return showVRButton(false, 'VR needs the app served over HTTPS (or localhost).');
+    if (!navigator.xr || !VR.webgl) return showVRButton(false, 'Open this page in the browser on a VR headset, such as Meta Quest, to practise in VR.');
     try { VR.supported = await navigator.xr.isSessionSupported('immersive-vr'); } catch { VR.supported = false; }
-    $('vr-enter').classList.toggle('hidden', !VR.supported);
+    showVRButton(VR.supported, 'Open this page in the browser on a VR headset, such as Meta Quest, to practise in VR.');
     if (VR.supported) loadVR().catch(() => {}); // fetch the 3D code early so Enter VR starts instantly
   }
   App.detectXR = detectXR;

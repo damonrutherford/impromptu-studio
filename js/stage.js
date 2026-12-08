@@ -1,18 +1,21 @@
-/* Audience view: a full-screen 2D stage that opens by itself when a round starts on desktop and phones.
-   It mirrors the live Play screen (prompt, clock, timing light, cues) and borrows the page's own
-   audience element while open, so reactions keep working. The page itself keeps running the round. */
+/* Theatre view: on computers and phones, every Play screen opens straight into the theatre. The audience
+   fills the screen and the information board (the lectern top) is anchored to the bottom, laid out like a
+   club timing board: question, clock, status, three timing lights, a row of settings and the actions.
+   The page's own engines keep running everything; this file reads their state into one board model that
+   the 3D board (js/vr.js), the VR lectern and the 2D fallback all draw from, and presses the page's own
+   buttons and selects when you use the board. */
 (function (root) {
   'use strict';
   const App = (root.App = root.App || {});
   const $ = (id) => document.getElementById(id);
   const visible = (el) => !!el && !el.closest('.hidden') && el.getClientRects().length > 0;
   const txt = (id) => ($(id)?.textContent || '').trim();
-  const usable = (el) => el && !el.disabled && !el.classList.contains('hidden') && !el.closest('.hidden');
-  const clean = (el, label) => label || el.textContent.trim().replace(/^[▶■↺✓🎲↻]\s*/u, '');
-  const action = (id, label) => { const el = $(id); return usable(el) ? { el, label: clean(el, label) } : null; };
+  const usable = (el) => !!el && !el.disabled && !el.classList.contains('hidden') && !el.closest('.hidden');
+  const clean = (s) => String(s || '').trim().replace(/^[▶■↺✓🎲↻→]\s*/u, '').replace(/\s*→$/u, '');
   const SIGNAL_TEXT = { prep: 'Preparing', neutral: 'Speaking', green: 'Green', amber: 'Amber', red: 'Red', idle: '' };
+  const COLOURS = { go: ['#57ca9c', '#08251b'], start: ['#36578a', '#ffffff'], stop: ['#a8503f', '#ffffff'], plain: ['#3b4a63', '#ffffff'] };
 
-  let el = null, reopen = null, openFor = null, dismissed = false, wasRound = false, moved = [], lastKey = '';
+  let el = null, reopen = null, openFor = null, dismissed = false, lastRoute = '', moved = [], lastKey = '', current = null;
 
   function route() {
     const r = (location.hash || '#/home').split('/');
@@ -23,93 +26,169 @@
     for (const c of ['red', 'amber', 'green', 'prep', 'neutral']) if (fill.classList.contains(c)) return c;
     return 'idle';
   }
-
-  /** Which activity (if any) has a round in progress right now. */
-  function activeRound() {
+  /** Which Play screen (if any) is showing: 'impromptu', 'drill' or null. */
+  function playScreen() {
     const { area, tab } = route();
     if (tab !== 'play' || area === 'home' || area === 'settings') return null;
-    if (area === 'impromptu') return usable($('finish')) && visible($('practice')) ? 'impromptu' : null;
-    if (!visible($('drill-play'))) return null;
-    return visible($('drill-run-view')) || visible($('drill-between-view')) ? 'drill' : null;
+    if (area === 'impromptu') return visible($('practice')) ? 'impromptu' : null;
+    return visible($('drill-play')) ? 'drill' : null;
   }
 
-  function readState(kind) {
-    const s = { title: '', sub: '', buzz: '', prompt: '', extra: '', clock: '', label: '', status: '', cue: '', big: '', signal: 'idle', primary: null, secondary: null };
-    if (kind === 'impromptu') {
-      s.title = 'Impromptu Studio';
-      s.sub = [txt('cat-chip'), txt('level-chip'), visible($('round-chip')) ? txt('round-chip') : ''].filter(Boolean).join(' · ');
-      s.prompt = txt('topic'); s.clock = txt('clock'); s.status = txt('status'); s.label = txt('timing-label');
-      s.cue = txt('live-cue') || txt('live-caption');
-      s.signal = signalFrom($('timer-fill'));
-      s.primary = action('finish', 'Finish');
-      return s;
+  /* ---------- The board model ---------- */
+  function act(id, label, el, enabled, colour) {
+    const [bg, ink] = COLOURS[colour] || COLOURS.plain;
+    return { id, label, el, enabled: !!(enabled && el), bg, ink };
+  }
+  function cellFromSelect(sel, label, enabled) {
+    if (!sel || !sel.options.length) return null;
+    const opt = sel.options[sel.selectedIndex] || sel.options[0];
+    return { id: sel.id || sel.dataset.setup || label, label, value: opt.text.replace(/\s+audience$/i, '').trim(), enabled: enabled && !sel.disabled,
+      press: () => { sel.selectedIndex = (sel.selectedIndex + 1) % sel.options.length; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); } };
+  }
+  const labelOf = (sel) => (sel.closest('label')?.querySelector('.label')?.textContent || sel.getAttribute('aria-label') || '').trim();
+  function statusLine(status, label) {
+    // The timing label often already starts with the status word ("Speaking · green 00:10 …"), so show it once.
+    if (label && status && label.startsWith(status)) return label;
+    return [status, label && label !== status ? label : ''].filter(Boolean).join(' · ');
+  }
+
+  function model() {
+    const m = { kind: playScreen(), title: '', chips: [], prompt: '', extra: '', big: '', clock: '', signal: 'idle', status: '', cue: '', buzz: '',
+      settings: [], actions: [], primary: null, secondary: null, audienceEl: null, running: false };
+    if (!m.kind) { m.title = 'Impromptu Studio'; m.prompt = 'Open an activity to practise.'; return m; }
+    if (m.kind === 'impromptu') {
+      m.audienceEl = $('audience-view'); m.title = 'Impromptu Studio';
+      m.running = usable($('finish'));
+      const result = visible($('result-panel')) && !m.running;
+      m.chips = [txt('cat-chip'), txt('level-chip'), visible($('round-chip')) ? txt('round-chip') : ''].filter(Boolean);
+      m.prompt = txt('topic');
+      m.clock = txt('clock');
+      m.signal = m.running ? signalFrom($('timer-fill')) : 'idle';
+      m.status = statusLine(txt('status'), txt('timing-label')) || SIGNAL_TEXT[m.signal];
+      m.cue = txt('live-cue') || txt('live-caption');
+      if (result) {
+        const v = (id) => $(id)?.querySelector('strong')?.textContent || '—';
+        m.extra = `First word ${v('m-first')} · Pauses ${v('m-pauses')} · Time ${v('m-time')}`;
+        m.cue = 'Full feedback and coaching: ⚙ Settings';
+      }
+      m.settings = [['category', 'Category'], ['difficulty', 'Difficulty'], ['duration', 'Speaking time'], ['prep', 'Preparation'], ['imp-audience-size', 'Audience']]
+        .map(([id, label]) => cellFromSelect($(id), label, !m.running)).filter(Boolean);
+      const go = result ? (usable($('next-round')) ? $('next-round') : $('retry')) : $('start');
+      m.actions = [
+        act('new', '↻  New question', $('new'), usable($('new')) && !m.running, 'go'),
+        act('start', '▶  ' + (clean(go?.textContent) || 'Start'), go, usable(go) && !m.running, 'start'),
+        act('finish', '■  Finish', $('finish'), m.running, 'stop'),
+      ];
+      m.primary = m.running ? m.actions[2] : m.actions[1].enabled ? m.actions[1] : m.actions[0];
+      m.secondary = m.running ? null : m.actions[0];
+      return m;
     }
+    // Drills (including Roulette and its Impromptu rounds)
+    m.audienceEl = $('drill-audience-view');
+    m.title = txt('drill-name') || txt('area-title');
+    const intro = !visible($('drill-run-view')) && !visible($('drill-between-view')) && !visible($('drill-result-view'));
     if (visible($('drill-run-view'))) {
-      s.title = txt('drill-name'); s.sub = txt('drill-round-label');
-      s.prompt = txt('drill-prompt'); s.extra = [txt('drill-stage-title'), txt('drill-extra')].filter(Boolean).join(' — ');
-      s.clock = txt('drill-clock'); s.status = txt('drill-status'); s.label = txt('drill-timing-label');
-      s.buzz = txt('drill-buzz'); s.cue = txt('drill-cue') || txt('drill-caption');
-      s.signal = signalFrom($('drill-fill'));
-      s.primary = action('drill-done', 'Done speaking'); s.secondary = action('drill-stop', 'Stop');
+      m.running = true;
+      m.chips = [txt('drill-round-label')].filter(Boolean);
+      m.prompt = txt('drill-prompt'); m.extra = [txt('drill-stage-title'), txt('drill-extra')].filter(Boolean).join(' — ');
+      m.clock = txt('drill-clock'); m.signal = signalFrom($('drill-fill'));
+      m.status = statusLine(txt('drill-status'), txt('drill-timing-label')) || SIGNAL_TEXT[m.signal];
+      m.buzz = txt('drill-buzz'); m.cue = txt('drill-cue') || txt('drill-caption');
+      m.actions = [act('done', '✓  Done speaking', $('drill-done'), usable($('drill-done')), 'go'), act('stop', '■  Stop', $('drill-stop'), usable($('drill-stop')), 'stop')].filter((a) => a.el && !a.el.classList.contains('hidden'));
+      m.primary = m.actions.find((a) => a.id === 'done' && a.enabled) || null;
+      m.secondary = m.actions.find((a) => a.id === 'stop') || null;
+    } else if (visible($('drill-between-view'))) {
+      m.chips = [txt('between-label')].filter(Boolean); m.big = txt('between-points'); m.prompt = txt('between-headline'); m.extra = txt('between-next');
+      m.actions = [act('go', '▶  ' + (clean(txt('between-go')) || 'Next round'), $('between-go'), usable($('between-go')), 'go'), act('end', '■  End session', $('between-end'), usable($('between-end')), 'stop')];
+      [m.primary, m.secondary] = m.actions;
+    } else if (visible($('drill-result-view'))) {
+      m.chips = [txt('drill-result-name')].filter(Boolean); m.big = txt('drill-points'); m.prompt = txt('drill-headline'); m.extra = txt('drill-points-label');
+      m.cue = 'Full results: ⚙ Settings';
+      m.actions = [act('again', '↻  Play again', $('drill-again'), usable($('drill-again')), 'go'), act('back', 'Back to start', $('drill-back'), usable($('drill-back')), 'plain')];
+      [m.primary, m.secondary] = m.actions;
     } else {
-      s.title = txt('drill-name'); s.sub = txt('between-label'); s.big = txt('between-points'); s.prompt = txt('between-headline'); s.extra = txt('between-next');
-      s.primary = action('between-go'); s.secondary = action('between-end', 'End session');
+      const landed = visible($('roulette-landed'));
+      m.chips = ['Ready'];
+      m.prompt = landed ? `Landed on ${txt('roulette-landed').split('\n')[0]}` : txt('drill-intro-summary');
+      const play = landed ? $('landed-play') : $('drill-start');
+      m.actions = [act('play', '▶  ' + (clean(play?.textContent) || 'Play'), play, usable(play), 'go')];
+      m.primary = m.actions[0];
     }
-    return s;
+    // Settings row: Roulette mode, the drill's set-up choices and the audience
+    if (visible($('roulette-modes'))) {
+      const btns = [...document.querySelectorAll('#roulette-modes [data-mode]')];
+      const on = btns.find((b) => b.getAttribute('aria-checked') === 'true') || btns[0];
+      if (on) m.settings.push({ id: 'roulette-mode', label: 'Mode', value: on.querySelector('b')?.textContent || on.textContent.trim(), enabled: intro,
+        press: () => btns[(btns.indexOf(on) + 1) % btns.length].click() });
+    }
+    for (const sel of document.querySelectorAll('#drill-setup-form select')) { const c = cellFromSelect(sel, labelOf(sel), intro); if (c) m.settings.push(c); }
+    m.settings = m.settings.slice(0, 4);
+    const aud = cellFromSelect($('drill-audience-select'), 'Audience', intro); if (aud) m.settings.push(aud);
+    return m;
   }
 
+  /** Press a board region: an action ('a:<id>') or a setting ('s:<id>'). */
+  function press(id) {
+    const m = model();
+    if (id.startsWith('a:')) { const a = m.actions.find((x) => 'a:' + x.id === id); if (a?.enabled) a.el.click(); }
+    else if (id === 'settings') { dismissed = true; close(); }
+    else if (id === 'vr') { $('vr-enter')?.click(); }
+    else if (id.startsWith('s:')) { const c = m.settings.find((x) => 's:' + x.id === id); if (c?.enabled) c.press(); }
+    lastKey = ''; setTimeout(tick, 0);
+  }
+
+  /* ---------- The view ---------- */
   function build() {
     if (el) return;
     el = document.createElement('div');
     el.id = 'stage';
     el.className = 'stage-view';
     el.setAttribute('role', 'region');
-    el.setAttribute('aria-label', 'Audience view');
-    // Top: the hall (3D room or 2D audience). Bottom: the lectern top with everything you need, so the
-    // panel never sits over a listener.
+    el.setAttribute('aria-label', 'Theatre view');
+    // The hall fills the screen; the board (2D version) is anchored to the bottom. With 3D on, the board is
+    // drawn in the scene instead and this one is kept off-screen for keyboards and screen readers.
     el.innerHTML = `
       <div class="stage-hall">
         <div class="stage-3d"></div>
         <div class="stage-slot"></div>
-        <div class="stage-big hidden"></div>
+        <button class="stage-vr" id="stage-vr" type="button"></button>
       </div>
       <div class="stage-desk">
         <div class="desk-inner">
-          <div class="desk-head"><span class="stage-title"></span><span class="stage-chips"></span><span class="stage-buzz"></span></div>
-          <div class="stage-prompt"></div>
+          <div class="desk-head"><span class="stage-title"></span><span class="stage-chips"></span><span class="stage-buzz"></span>
+            <button class="desk-settings" id="stage-exit" type="button" title="Set-up, structures, results and all options (Esc)">⚙ Settings</button></div>
+          <div class="stage-big hidden"></div>
+          <div class="stage-prompt" aria-live="polite"></div>
           <div class="stage-extra"></div>
           <div class="desk-row">
             <span class="stage-clock"></span>
-            <div class="desk-status"><div class="stage-label"></div><div class="stage-cue"></div><div class="stage-react"></div></div>
             <div class="desk-lights" aria-hidden="true"><i class="g"></i><i class="a"></i><i class="r"></i></div>
           </div>
-          <div class="stage-actions">
-            <button class="primary" id="stage-primary"></button>
-            <button class="secondary" id="stage-secondary"></button>
-            <button class="secondary" id="stage-exit" title="Return to the full page (Esc)">Show full page</button>
-          </div>
+          <div class="desk-status"><div class="stage-label"></div><div class="stage-cue"></div><div class="stage-react"></div></div>
+          <div class="desk-cells"></div>
+          <div class="stage-actions"></div>
         </div>
       </div>`;
     document.body.append(el);
     reopen = document.createElement('button');
     reopen.id = 'stage-reopen';
     reopen.className = 'primary hidden';
-    reopen.textContent = '👥 Audience view';
+    reopen.textContent = '🎭 Back to the theatre';
     document.body.append(reopen);
-    $('stage-primary').onclick = () => press('primary');
-    $('stage-secondary').onclick = () => press('secondary');
-    $('stage-exit').onclick = () => { dismissed = true; close(); };
-    reopen.onclick = () => { dismissed = false; const k = activeRound(); if (k) open(k); };
-    addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) { e.preventDefault(); dismissed = true; close(); } });
+    $('stage-exit').onclick = () => press('settings');
+    $('stage-vr').onclick = () => press('vr');
+    el.querySelector('.desk-cells').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) press(b.dataset.id); };
+    el.querySelector('.stage-actions').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) press(b.dataset.id); };
+    reopen.onclick = () => { dismissed = false; const k = playScreen(); if (k) open(k); };
+    addEventListener('keydown', (e) => {
+      if (!isOpen() || e.target.closest?.('input, textarea, select')) return;
+      if (e.key === 'Escape') { e.preventDefault(); press('settings'); }
+      else if (e.key === 'Enter' && is3D() && current?.primary?.enabled) { e.preventDefault(); press('a:' + current.primary.id); }
+      else if ((e.key === 'n' || e.key === 'N') && current?.secondary?.enabled) { e.preventDefault(); press('a:' + current.secondary.id); }
+    });
     addEventListener('resize', fit);
   }
-
-  let current = null;
-  function press(which) {
-    const a = current && current[which];
-    if (a) a.el.click();
-    lastKey = ''; tick();
-  }
+  const is3D = () => !!el && el.classList.contains('is3d');
 
   /* Borrow the page's audience (and its reaction line) while the view is open. */
   function borrow(kind) {
@@ -129,7 +208,7 @@
     moved = [];
   }
   function fit() {
-    if (!isOpen() || el.classList.contains('is3d')) return;
+    if (!isOpen() || is3D()) return;
     const aud = el.querySelector('.stage-slot .audience');
     const slot = el.querySelector('.stage-slot');
     if (!aud || !slot) return;
@@ -151,10 +230,9 @@
     tick();
     requestAnimationFrame(fit);
     setTimeout(fit, 120);
-    try { $('stage-primary').focus({ preventScroll: true }); } catch { /* old browsers */ }
     mount3D(kind);
   }
-  /* Use the VR room with a fixed camera when this device can draw 3D; otherwise keep the 2D audience. */
+  /* Use the 3D theatre when this device can draw it; otherwise keep the 2D audience and board. */
   const can3D = () => { if (location.protocol === 'file:') return false; try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } };
   let has3D = null, mod = null;
   function mount3D(kind) {
@@ -177,60 +255,65 @@
   }
   const isOpen = () => !!el && el.classList.contains('open');
 
-  function draw(s) {
-    const key = JSON.stringify([s.title, s.sub, s.buzz, s.prompt, s.extra, s.clock, s.label, s.status, s.cue, s.big, s.signal, s.primary?.label, s.secondary?.label]);
+  /* 2D board (fallback, and the off-screen accessible copy when the 3D board is showing) */
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function draw(m) {
+    const vrBtn = $('vr-enter');
+    const vrKey = vrBtn ? vrBtn.textContent + vrBtn.disabled : '';
+    const key = JSON.stringify([m.title, m.chips, m.buzz, m.prompt, m.extra, m.big, m.clock, m.status, m.cue, m.signal, m.settings.map((c) => [c.label, c.value, c.enabled]), m.actions.map((a) => [a.label, a.enabled]), vrKey]);
     if (key === lastKey) return;
     lastKey = key;
     const q = (c) => el.querySelector(c);
-    q('.stage-title').textContent = s.title;
-    q('.stage-chips').innerHTML = '';
-    for (const chip of s.sub.split(' · ').filter(Boolean)) { const b = document.createElement('span'); b.textContent = chip; q('.stage-chips').append(b); }
-    q('.stage-buzz').textContent = s.buzz;
-    q('.stage-prompt').textContent = s.prompt;
-    q('.stage-extra').textContent = s.extra;
-    q('.stage-big').textContent = s.big;
-    q('.stage-big').classList.toggle('hidden', !s.big);
-    q('.stage-clock').textContent = s.clock;
-    q('.desk-row').classList.toggle('no-clock', !s.clock);
-    // The timing label often already starts with the status word ("Speaking · green 00:10 …"), so show it once.
-    const label = s.label && s.status && s.label.startsWith(s.status) ? s.label : [s.status, s.label && s.label !== s.status ? s.label : ''].filter(Boolean).join(' · ');
-    q('.stage-label').textContent = label || SIGNAL_TEXT[s.signal];
-    q('.stage-cue').textContent = s.cue;
-    for (const k of ['g', 'a', 'r']) q('.desk-lights .' + k).classList.toggle('on', s.signal === { g: 'green', a: 'amber', r: 'red' }[k]);
-    el.dataset.signal = s.signal;
-    const p = $('stage-primary'), sec = $('stage-secondary');
-    p.textContent = s.primary ? s.primary.label : ''; p.classList.toggle('hidden', !s.primary);
-    sec.textContent = s.secondary ? s.secondary.label : ''; sec.classList.toggle('hidden', !s.secondary);
-    requestAnimationFrame(fit); // the desk may have grown or shrunk
+    q('.stage-title').textContent = m.title;
+    q('.stage-chips').innerHTML = m.chips.map((c) => `<span>${esc(c)}</span>`).join('');
+    q('.stage-buzz').textContent = m.buzz;
+    q('.stage-prompt').textContent = m.prompt;
+    q('.stage-extra').textContent = m.extra;
+    q('.stage-big').textContent = m.big;
+    q('.stage-big').classList.toggle('hidden', !m.big);
+    q('.stage-clock').textContent = m.clock;
+    q('.desk-row').classList.toggle('no-clock', !m.clock);
+    q('.stage-label').textContent = m.status;
+    q('.stage-cue').textContent = m.cue;
+    for (const k of ['g', 'a', 'r']) q('.desk-lights .' + k).classList.toggle('on', m.signal === { g: 'green', a: 'amber', r: 'red' }[k]);
+    el.dataset.signal = m.signal;
+    q('.desk-cells').innerHTML = m.settings.map((c) => `<button type="button" data-id="s:${esc(c.id)}"${c.enabled ? '' : ' disabled'}><small>${esc(c.label)}</small><b>${esc(c.value)}</b></button>`).join('');
+    q('.stage-actions').innerHTML = m.actions.map((a) => `<button type="button" data-id="a:${esc(a.id)}" style="--bg:${a.bg};--ink:${a.ink}"${a.enabled ? '' : ' disabled'}>${esc(a.label)}</button>`).join('');
+    // VR button mirrors the page's Enter VR button (always shown; greyed when this device can't do VR)
+    const vb = $('stage-vr');
+    vb.textContent = vrBtn ? vrBtn.textContent : '🥽 Enter VR';
+    vb.disabled = !vrBtn || vrBtn.disabled;
+    vb.title = vrBtn?.title || '';
+    requestAnimationFrame(fit);
   }
 
   function tick() {
-    const kind = activeRound();
+    const kind = playScreen();
+    const r = location.hash;
+    if (r !== lastRoute) { dismissed = false; lastRoute = r; } // a new Play screen starts in the theatre
     const on = App.ui?.prefs?.get('autoStage') !== false;
-    if (kind && !wasRound) dismissed = false;           // a new round starts fresh
     if (!kind) {
       if (isOpen()) close();
-      dismissed = false;
       if (reopen) reopen.classList.add('hidden');
-    } else {
-      if (isOpen() && openFor !== kind) close();
-      if (!isOpen() && on && !dismissed) open(kind);
-      if (reopen) reopen.classList.toggle('hidden', isOpen() || document.body.classList.contains('vr-open'));
-      if (isOpen()) { current = readState(kind); draw(current); }
+      return;
     }
-    wasRound = !!kind;
+    if (isOpen() && openFor !== kind) close();
+    if (!isOpen() && on && !dismissed) open(kind);
+    if (reopen) reopen.classList.toggle('hidden', isOpen() || document.body.classList.contains('vr-open'));
+    if (isOpen()) { current = model(); draw(current); }
   }
 
   function init() {
     build();
     setInterval(tick, 150);
-    // Fetch the 3D room early so the audience view opens straight into it.
-    setTimeout(() => { if (can3D() && App.vrModule) App.vrModule().then((m) => (mod = m)).catch(() => {}); }, 1200);
+    // Fetch the 3D theatre early so Play screens open straight into it.
+    setTimeout(() => { if (can3D() && App.vrModule) App.vrModule().then((m) => (mod = m)).catch(() => {}); }, 600);
     addEventListener('hashchange', () => setTimeout(tick, 0));
   }
 
-  App.stage = { init, open: () => { const k = activeRound(); if (k) { dismissed = false; open(k); } }, close, isOpen,
-    debug: () => ({ open: isOpen(), for: openFor, dismissed, prompt: el?.querySelector('.stage-prompt')?.textContent || '', clock: el?.querySelector('.stage-clock')?.textContent || '',
-      primary: current?.primary?.label || null, secondary: current?.secondary?.label || null, signal: el?.dataset.signal || null,
-      audienceInside: !!el?.querySelector('.stage-slot .audience'), is3d: !!el?.classList.contains('is3d'), canvas: !!el?.querySelector('.stage-3d canvas'), zoom: el?.querySelector('.stage-slot .audience')?.style.zoom || '' }) };
+  App.stage = { init, model, press, close, isOpen,
+    open: () => { const k = playScreen(); if (k) { dismissed = false; open(k); } },
+    debug: () => ({ open: isOpen(), for: openFor, dismissed, is3d: is3D(), canvas: !!el?.querySelector('.stage-3d canvas'), audienceInside: !!el?.querySelector('.stage-slot .audience'),
+      prompt: current?.prompt || '', clock: current?.clock || '', signal: current?.signal || null, primary: current?.primary?.label || null, secondary: current?.secondary?.label || null,
+      settings: (current?.settings || []).map((c) => c.label + ': ' + c.value + (c.enabled ? '' : ' (locked)')), actions: (current?.actions || []).map((a) => a.label.replace(/^\S+\s+/, '') + (a.enabled ? '' : ' (off)')) }) };
 })(typeof window !== 'undefined' ? window : globalThis);

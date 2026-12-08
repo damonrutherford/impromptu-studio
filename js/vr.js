@@ -16,62 +16,10 @@ let monitor, wallLights = {}, seatSpots = [];
 let avatars = [], audienceKey = '', lastPanelKey = '', lastRead = 0, state = null, mode = null, session = null;
 const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (id) => document.getElementById(id);
-const visible = (el) => !!el && !el.closest('.hidden') && el.offsetParent !== null;
-const txt = (id) => ($(id)?.textContent || '').trim();
 
-/* ---------- Reading the current Play screen (single source of truth stays in the 2D engines) ---------- */
-function signalFrom(fill) {
-  if (!fill) return 'idle';
-  for (const c of ['red', 'amber', 'green', 'prep', 'neutral']) if (fill.classList.contains(c)) return c;
-  return 'idle';
-}
-function action(id, label) { const el = $(id); return el && visible(el) && !el.disabled ? { el, label: label || el.textContent.trim().replace(/^[▶■↺✓🎲]\s*/u, '') } : null; }
-
-export function readState() {
-  const route = (location.hash || '#/home').split('/');
-  const area = route[1] || 'home', tab = route[2] || 'play';
-  const s = { title: txt('area-title') || 'Impromptu Studio', sub: '', prompt: '', extra: '', clock: '', label: '', status: '', cue: '', buzz: '', signal: 'idle', primary: null, secondary: null, audienceEl: null, big: '' };
-  if (tab !== 'play' || area === 'home' || area === 'settings') {
-    s.prompt = 'Open a Play screen to practise in VR.'; s.sub = 'Take off the headset, choose an activity, then press Enter VR.';
-    return s;
-  }
-  if (area === 'impromptu') {
-    s.audienceEl = $('audience-view');
-    s.sub = [txt('cat-chip'), txt('level-chip'), visible($('round-chip')) ? txt('round-chip') : ''].filter(Boolean).join(' · ');
-    s.prompt = txt('topic');
-    s.clock = txt('clock'); s.label = txt('timing-label'); s.status = txt('status');
-    s.cue = txt('live-cue') || txt('live-caption');
-    const running = !!action('finish'), result = visible($('result-panel'));
-    s.signal = running ? signalFrom($('timer-fill')) : 'idle';
-    s.primary = running ? action('finish', 'Finish') : result ? (action('next-round') || action('retry', 'Try again')) : action('start', 'Start');
-    s.secondary = running ? null : action('new', 'New question');
-    if (visible($('result-panel')) && !action('finish')) {
-      const m = (id) => $(id)?.querySelector('strong')?.textContent || '—';
-      s.extra = `First word ${m('m-first')} · Pauses ${m('m-pauses')} · Time ${m('m-time')}`;
-    }
-    return s;
-  }
-  s.audienceEl = $('drill-audience-view');
-  if (visible($('drill-run-view'))) {
-    s.sub = txt('drill-round-label');
-    s.prompt = txt('drill-prompt'); s.extra = [txt('drill-stage-title'), txt('drill-extra')].filter(Boolean).join(' — ');
-    s.clock = txt('drill-clock'); s.label = txt('drill-timing-label'); s.status = txt('drill-status');
-    s.cue = txt('drill-cue') || txt('drill-caption'); s.buzz = txt('drill-buzz'); s.signal = signalFrom($('drill-fill'));
-    s.primary = action('drill-done', 'Done speaking'); s.secondary = action('drill-stop', 'Stop');
-  } else if (visible($('drill-between-view'))) {
-    s.sub = txt('between-label'); s.big = txt('between-points'); s.prompt = txt('between-headline'); s.extra = txt('between-next');
-    s.primary = action('between-go'); s.secondary = action('between-end', 'End session');
-  } else if (visible($('drill-result-view'))) {
-    s.sub = txt('drill-result-name'); s.big = txt('drill-points'); s.prompt = txt('drill-headline'); s.extra = txt('drill-points-label');
-    s.primary = action('drill-again', 'Play again'); s.secondary = action('drill-back', 'Back to start');
-  } else {
-    const landed = visible($('roulette-landed'));
-    s.sub = 'Ready'; s.prompt = landed ? `Landed on ${txt('roulette-landed').split('\n')[0]}` : txt('drill-intro-summary');
-    s.extra = txt('drill-intro-settings');
-    s.primary = landed ? action('landed-play') : action('drill-start');
-  }
-  return s;
-}
+/* ---------- What to show: the page's shared board model (js/stage.js) ---------- */
+const plain = (l) => String(l || '').replace(/^[▶■↻✓]\s+/u, '');
+export function readState() { return App.stage.model(); }
 
 /* ---------- Scene ---------- */
 function canvasTexture(w, h) {
@@ -283,84 +231,146 @@ function wrap(ctx, text, maxW) {
   return lines;
 }
 function rr(c, x, y, w, h, r, fill) { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = fill; c.fill(); }
-function drawPanel(s) {
-  const c = panelCtx, W = 1600, H = 1000;
+function lighten(hex) {
+  const n = parseInt(hex.slice(1), 16), f = (v) => Math.min(255, Math.round(v * 1.18 + 12));
+  return '#' + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => f(v).toString(16).padStart(2, '0')).join('');
+}
+/* The information board, laid out like a club timing board. 'wide' for landscape screens and VR, 'tall' for
+   phones held upright. Returns the clickable regions (canvas pixels). */
+const BOARD = { wide: [1600, 1000], tall: [1000, 1300] };
+function drawBoard(c, layout, m, hover, opts = {}) {
+  const [W, H] = BOARD[layout], tall = layout === 'tall', regions = [];
   const font = (px, w = 600) => `${w} ${px}px system-ui, -apple-system, "Segoe UI", sans-serif`;
-  const text = (t, x, y, px, colour, w = 600, align = 'left') => { c.font = font(px, w); c.fillStyle = colour; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(t, x, y); };
+  const text = (t, x, y, px, colour, w = 600, align = 'left', maxW = 0) => {
+    t = String(t || ''); c.font = font(px, w);
+    if (maxW) { let size = px; while (c.measureText(t).width > maxW && size > px * 0.62) { size -= 2; c.font = font(size, w); } while (c.measureText(t).width > maxW && t.length > 4) t = t.slice(0, -2).trimEnd() + '…'; }
+    c.fillStyle = colour; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(t, x, y);
+  };
+  const pad = tall ? 50 : 60;
   c.clearRect(0, 0, W, H);
   rr(c, 0, 0, W, H, 40, '#132033');
   c.strokeStyle = '#2f4560'; c.lineWidth = 5; c.beginPath(); c.roundRect(3, 3, W - 6, H - 6, 38); c.stroke();
 
-  // Header and chips
-  text(s.title.toUpperCase().slice(0, 34), 60, 64, 30, '#79ddb8', 800);
-  let right = W - 60;
-  for (const chip of s.sub.split(' · ').filter(Boolean).reverse().slice(0, 3)) {
-    c.font = font(28, 600);
-    const w = Math.min(420, c.measureText(chip).width + 40);
-    rr(c, right - w, 40, w, 48, 24, '#24344c');
-    text(chip, right - w / 2, 64, 28, '#bfcfe8', 600, 'center');
-    right -= w + 14;
+  // Header: activity name, chips, and the Settings button (not in VR, where there is no page to go to)
+  let right = W - pad;
+  if (!opts.vr) {
+    c.font = font(30, 750); const sw = c.measureText('⚙  Settings').width + 50;
+    const hot = hover === 'settings';
+    rr(c, right - sw, 34, sw, 60, 30, hot ? '#36507a' : '#24344c');
+    text('⚙  Settings', right - sw / 2, 64, 30, '#e9edf7', 750, 'center');
+    regions.push({ id: 'settings', x: right - sw, y: 34, w: sw, h: 60 });
+    right -= sw + 16;
   }
-  if (s.buzz) text(s.buzz, W - 60, 130, 44, LIGHT_CSS.r, 800, 'right');
+  text(m.title.toUpperCase(), pad, 64, 30, '#79ddb8', 800, 'left', tall ? right - pad - 10 : 560);
+  const chipY = tall ? 130 : 64;
+  let cx = tall ? pad : right;
+  for (const chip of (tall ? m.chips : [...m.chips].reverse()).slice(0, 3)) {
+    c.font = font(28, 600); const w = Math.min(tall ? 420 : 360, c.measureText(chip).width + 40);
+    if (!tall && cx - w < pad + 600) break;
+    const x = tall ? cx : cx - w;
+    rr(c, x, chipY - 24, w, 48, 24, '#24344c');
+    text(chip, x + w / 2, chipY, 28, '#bfcfe8', 600, 'center', w - 24);
+    cx = tall ? cx + w + 12 : cx - w - 14;
+  }
+  if (m.buzz) text(m.buzz, W - pad, tall ? 190 : 130, 40, '#f06d6d', 800, 'right');
 
-  // Prompt (or the big number between rounds)
-  let y = 160;
-  if (s.big) { text(s.big, 60, y + 40, 120, '#79ddb8', 800); y += 130; }
-  let size = 60; c.font = font(size, 750);
-  let lines = wrap(c, s.prompt || ' ', W - 120);
-  while (lines.length > 3 && size > 40) { size -= 6; c.font = font(size, 750); lines = wrap(c, s.prompt, W - 120); }
-  lines.slice(0, 4).forEach((l, i) => text(l, 60, y + i * size * 1.2, size, '#e9edf7', 750));
-  if (s.extra) text(s.extra.slice(0, 90), 60, y + Math.min(4, lines.length) * size * 1.2 + 6, 32, '#f2c66b', 600);
+  // Prompt (with the score above it between rounds)
+  let y = tall ? 220 : 160;
+  if (m.big) { text(m.big, pad, y + 30, tall ? 100 : 110, '#79ddb8', 800); y += tall ? 110 : 120; }
+  let size = tall ? 54 : 60; c.font = font(size, 750);
+  const maxLines = tall ? 4 : 3;
+  let lines = wrap(c, m.prompt || ' ', W - pad * 2);
+  while (lines.length > maxLines && size > 36) { size -= 4; c.font = font(size, 750); lines = wrap(c, m.prompt, W - pad * 2); }
+  lines.slice(0, maxLines + 1).forEach((l, i) => text(l, pad, y + i * size * 1.2, size, '#e9edf7', 750));
+  y += Math.min(maxLines + 1, lines.length) * size * 1.2;
+  if (m.extra) text(m.extra, pad, y + 4, tall ? 30 : 32, '#f2c66b', 600, 'left', W - pad * 2);
 
   // Clock, status and the three timing lights
-  if (s.clock) {
-    text(s.clock, 60, 520, 150, clockCss(s.signal), 800);
-    text((s.label || s.status).slice(0, 52), 60, 640, 40, '#81dcb7', 700);
-    if (s.cue) text(s.cue.slice(0, 70), 60, 700, 30, '#ffe3a3', 600);
-  }
-  const on = lightsFor(s.signal);
+  const clockY = tall ? 640 : 480, lightsX = tall ? W - pad - 290 : 1180, lr = tall ? 40 : 46, gap = tall ? 100 : 125;
+  if (m.clock) text(m.clock, pad - 6, clockY, tall ? 140 : 150, clockCss(m.signal), 800);
+  text(m.status, pad, clockY + (tall ? 110 : 120), tall ? 36 : 40, '#81dcb7', 700, 'left', tall ? W - pad * 2 : 1040);
+  if (m.cue) text(m.cue, pad, clockY + (tall ? 160 : 172), tall ? 28 : 30, '#ffe3a3', 600, 'left', tall ? W - pad * 2 : 1040);
+  const on = lightsFor(m.signal);
   ['g', 'a', 'r'].forEach((k, i) => {
     c.save();
     if (on[k]) { c.shadowColor = LIGHT_CSS[k]; c.shadowBlur = 40; }
     c.globalAlpha = on[k] ? 1 : 0.22;
-    c.beginPath(); c.arc(1180 + i * 125, 500, 46, 0, Math.PI * 2); c.fillStyle = LIGHT_CSS[k]; c.fill();
+    c.beginPath(); c.arc(lightsX + lr + i * gap, clockY - 10, lr, 0, Math.PI * 2); c.fillStyle = LIGHT_CSS[k]; c.fill();
     c.restore();
   });
-  text('green · amber · red', 1305, 585, 26, '#9dacc4', 600, 'center');
+  text('green · amber · red', lightsX + lr + gap, clockY + lr + 28, 26, '#9dacc4', 600, 'center');
 
-  // Controller actions, drawn as the lectern's buttons
-  const acts = [s.primary && ['Trigger', s.primary.label, '#57ca9c', '#08251b'], s.secondary && ['Grip', s.secondary.label, '#36578a', '#ffffff']].filter(Boolean);
-  if (!acts.length) acts.push(['', 'Follow the timing lights', '#26324a', '#9dacc4']);
-  const bw = (W - 120 - (acts.length - 1) * 20) / acts.length;
-  acts.forEach(([hint, label, bg, fg], i) => {
-    const x = 60 + i * (bw + 20);
-    rr(c, x, 820, bw, 130, 22, bg);
-    if (hint) text(hint.toUpperCase(), x + bw / 2, 855, 24, fg, 800, 'center');
-    text(label.slice(0, 28), x + bw / 2, hint ? 905 : 885, 44, fg, 750, 'center');
+  // Settings row: tap a cell to step through its choices (locked while you speak)
+  const cells = m.settings;
+  if (cells.length) {
+    const rows = tall ? (cells.length > 3 ? [cells.slice(0, 3), cells.slice(3)] : [cells]) : [cells];
+    const ch = tall ? 112 : 120;
+    rows.forEach((row, ri) => {
+      const cy = (tall ? 860 : 670) + ri * (ch + 14);
+      const cw = (W - pad * 2 - (row.length - 1) * 16) / row.length;
+      row.forEach((cell, i) => {
+        const x = pad + i * (cw + 16), id = 's:' + cell.id, hot = cell.enabled && hover === id;
+        rr(c, x, cy, cw, ch, 18, hot ? '#2c4466' : '#1b2a42');
+        text(cell.label, x + 22, cy + 32, 24, '#9dacc4', 700, 'left', cw - 60);
+        text(cell.value, x + 22, cy + 80, tall ? 34 : 36, cell.enabled ? '#ffffff' : '#7d8aa0', 700, 'left', cw - 64);
+        if (cell.enabled) { text('›', x + cw - 30, cy + ch / 2, 50, '#79ddb8', 700, 'center'); regions.push({ id, x, y: cy, w: cw, h: ch }); }
+      });
+    });
+  }
+
+  // Actions
+  const acts = m.actions.length ? m.actions : [{ id: '', label: 'Follow the timing lights', enabled: false, bg: '#26324a', ink: '#9dacc4' }];
+  const by = tall ? H - 170 : 840, bh = tall ? 125 : 120;
+  const bw = (W - pad * 2 - (acts.length - 1) * 20) / acts.length;
+  acts.forEach((a, i) => {
+    const x = pad + i * (bw + 20), id = 'a:' + a.id, hot = a.enabled && hover === id;
+    rr(c, x, by, bw, bh, 22, a.enabled ? (hot ? lighten(a.bg) : a.bg) : '#26324a');
+    text(a.label, x + bw / 2, by + bh / 2, tall ? 40 : 44, a.enabled ? a.ink : '#5d6b82', 750, 'center', bw - 30);
+    if (a.enabled) regions.push({ id, x, y: by, w: bw, h: bh });
   });
-  panelTex.needsUpdate = true;
+  return regions;
 }
 
+let boardKey = '', hoverId = null, panelRegions = [];
 function update(now) {
   if (now - lastRead > 100) {
     lastRead = now;
-    state = readState();
-    const key = JSON.stringify([state.title, state.sub, state.prompt, state.extra, state.clock, state.label, state.status, state.cue, state.buzz, state.signal, state.big, state.primary?.label, state.secondary?.label]);
-    if (key !== lastPanelKey) {
-      if (state.signal !== JSON.parse(lastPanelKey || '[]')[9]) setWallLights(state.signal);
-      lastPanelKey = key; drawPanel(state);
+    state = App.stage.model();
+    const key = JSON.stringify([state.title, state.chips, state.prompt, state.extra, state.big, state.clock, state.status, state.cue, state.buzz, state.signal,
+      state.settings.map((c) => [c.label, c.value, c.enabled]), state.actions.map((a) => [a.label, a.enabled]), hoverId, mode, boardLayout]);
+    if (key !== boardKey) {
+      const was = boardKey ? JSON.parse(boardKey)[9] : null;
+      if (state.signal !== was) setWallLights(state.signal);
+      boardKey = key;
+      if (mode === 'vr') { panelRegions = drawBoard(panelCtx, 'wide', state, hoverId, { vr: true }); panelTex.needsUpdate = true; }
+      if (mode === 'fixed' && board) { board.regions = drawBoard(board.ctx, boardLayout, state, hoverId); board.tex.needsUpdate = true; }
     }
     syncAudience(state.audienceEl, now);
   }
   animateAudience(now);
 }
 
-/* ---------- Actions (controller trigger / grip) ---------- */
-function doAction(which, source) {
+/* ---------- Actions: the board's buttons, or trigger = main action / grip = second action ---------- */
+const raycaster = new THREE.Raycaster(), rayMatrix = new THREE.Matrix4();
+function regionAt(hit, regions, layout) {
+  if (!hit || !hit.uv) return null;
+  const [W, H] = BOARD[layout];
+  const x = hit.uv.x * W, y = (1 - hit.uv.y) * H;
+  return regions.find((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) || null;
+}
+function controllerRegion(ctrl) {
+  rayMatrix.identity().extractRotation(ctrl.matrixWorld);
+  raycaster.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);
+  raycaster.ray.direction.set(0, 0, -1).applyMatrix4(rayMatrix);
+  return regionAt(raycaster.intersectObject(panel, false)[0], panelRegions, 'wide');
+}
+function doAction(which, source, ctrl) {
+  const r = which === 'primary' && ctrl ? controllerRegion(ctrl) : null;
+  const pulse = () => { try { source?.gamepad?.hapticActuators?.[0]?.pulse?.(0.5, 60); } catch { /* no haptics */ } };
+  if (r && r.id !== 'settings') { App.stage.press(r.id); pulse(); lastRead = 0; return true; }
   const a = which === 'primary' ? state?.primary : state?.secondary;
-  if (!a) return false;
-  a.el.click();
-  try { source?.gamepad?.hapticActuators?.[0]?.pulse?.(0.5, 60); } catch { /* no haptics */ }
+  if (!a || !a.enabled) return false;
+  a.el.click(); pulse();
   lastRead = 0;
   return true;
 }
@@ -385,7 +395,7 @@ function ensureRenderer() {
   for (let i = 0; i < 2; i++) {
     const c = renderer.xr.getController(i);
     c.addEventListener('connected', (e) => { c.userData.source = e.data; });
-    c.addEventListener('select', () => doAction('primary', c.userData.source));
+    c.addEventListener('select', () => doAction('primary', c.userData.source, c)); // pointing at the board presses what you point at
     c.addEventListener('squeeze', () => doAction('secondary', c.userData.source));
     const ray = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0x74dbb5 }));
     ray.scale.z = 2; c.add(ray);
@@ -408,9 +418,10 @@ export async function start(app, newMode, xrSession) {
   if (newMode !== 'vr' || !xrSession) throw new Error('The 3D stage is only available in a VR headset.');
   ensureRenderer();
   if (mode === 'fixed') unmountFixed();
-  mode = 'vr';
+  mode = 'vr'; boardKey = '';
   monitor.visible = true;
-  lastPanelKey = ''; lastRead = 0; audienceKey = '';
+  if (board) board.rig.visible = false;
+  lastRead = 0; audienceKey = '';
   camera.position.set(0, 1.6, 0);
   session = xrSession;
   const local = session.enabledFeatures ? !session.enabledFeatures.includes('local-floor') : false;
@@ -437,16 +448,48 @@ export function stop() {
 export const isOpen = () => mode === 'vr';
 
 /* ---------- Fixed view for computers and phones: the same room as VR, camera locked on the audience ---------- */
-let fixedHost = null, fixedRO = null;
-let fixedCount = -1;
+let fixedHost = null, fixedRO = null, fixedCount = -1, board = null, boardLayout = 'wide', boardTopNdc = -1;
 function fixedFrame() {
   update(performance.now());
   if (avatars.length !== fixedCount) { fixedCount = avatars.length; fitFixed(); } // re-frame when the audience changes
   renderer.render(scene, camera);
 }
+/* The board hangs from the camera, so it stays anchored to the bottom of the screen whatever the camera does.
+   It is built at distance 1 for a view half-height of 1, then x and y are scaled by tan(fov/2): same place on screen at any fov.
+   Its bottom edge spans the screen; it tilts back like a lectern top, so its top edge is narrower. */
+function layoutBoard() {
+  const layout = camera.aspect < 0.95 ? 'tall' : 'wide';
+  if (!board || boardLayout !== layout) {
+    if (board) { board.rig.remove(board.pivot); board.tex.dispose(); }
+    boardLayout = layout; boardKey = '';
+    const [W, H] = BOARD[layout];
+    const t = canvasTexture(W, H); t.tex.anisotropy = 8;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, H / W), new THREE.MeshBasicMaterial({ map: t.tex, transparent: true, toneMapped: false, depthTest: false, depthWrite: false }));
+    mesh.renderOrder = 999;
+    const pivot = new THREE.Group(); pivot.add(mesh);
+    const rig = board?.rig || new THREE.Group();
+    rig.add(pivot);
+    if (!rig.parent) camera.add(rig);
+    if (!camera.parent) scene.add(camera);
+    board = { rig, pivot, mesh, ctx: t.ctx, tex: t.tex, regions: [], ratio: H / W };
+  }
+  const tall = layout === 'tall', tilt = tall ? 0.3 : 0.42, maxShare = tall ? 0.6 : 0.52;
+  // Widest board whose top stays within maxShare of the screen height
+  let w = 2 * camera.aspect * 0.97, top = 1;
+  for (let i = 0; i < 60; i++) {
+    const h = w * board.ratio;
+    top = (-1 + h * Math.cos(tilt)) / (1 + h * Math.sin(tilt));
+    if ((top + 1) / 2 <= maxShare) break;
+    w *= 0.97;
+  }
+  board.pivot.position.set(0, -1.01, -1); board.pivot.rotation.x = -tilt;
+  board.mesh.scale.set(w, w, 1); board.mesh.position.set(0, (w * board.ratio) / 2, 0);
+  boardTopNdc = top;
+  board.rig.visible = true;
+}
 const tmpV = new THREE.Vector3();
 /* Frame the listeners: the camera stays on the stage (where you would stand) and widens or steps back
-   until every occupied seat, head to knees, fits inside the view above the lectern panel. */
+   until every occupied seat, head to knees, fits in the space above the board. */
 function framingPoints() {
   const n = avatars.length;
   const spots = n ? seatSpots.slice(0, n) : seatSpots.filter((p) => p.r < 2);
@@ -458,32 +501,56 @@ function fitFixed() {
   if (!fixedHost) return;
   const w = fixedHost.clientWidth || 1, h = fixedHost.clientHeight || 1;
   camera.aspect = w / h;
+  layoutBoard();
+  const floor = boardTopNdc + 0.05; // nobody sits behind the board
   const pts = framingPoints();
   const centre = pts.reduce((acc, p) => acc.add(p), new THREE.Vector3()).multiplyScalar(1 / pts.length);
   const target = new THREE.Vector3(centre.x, centre.y + 0.1, centre.z);
   const bounds = () => { let lo = 9, hi = -9, wide = 0; for (const p of pts) { tmpV.copy(p).project(camera); lo = Math.min(lo, tmpV.y); hi = Math.max(hi, tmpV.y); wide = Math.max(wide, Math.abs(tmpV.x)); } return { lo, hi, wide }; };
-  let done = false;
-  for (let fov = 50; fov <= 100 && !done; fov += 3) {
-    for (let z = 0; z <= 1.9 && !done; z += 0.25) {
+  let best = null;
+  for (let fov = 46; fov <= 110 && !best; fov += 3) {
+    for (let z = 0; z <= 1.9 && !best; z += 0.25) {
       camera.fov = fov; camera.position.set(0, 1.6, z); camera.lookAt(target);
       camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+      // Tilt down until the lowest listener clears the board, then check the fit
+      for (let i = 0; i < 80; i++) { const b = bounds(); if (b.lo >= floor || b.hi >= 0.86) break; camera.rotateX(-0.01); camera.updateMatrixWorld(); }
       const b = bounds();
-      done = b.wide <= 0.84 && b.lo >= -0.8 && b.hi <= 0.74;
+      if (b.wide <= 0.9 && b.lo >= floor && b.hi <= 0.86) best = true;
     }
   }
-  // When there is room to spare above and below (tall screens), tilt up so the listeners and the timing
-  // lights sit in the middle of the frame rather than above a wide strip of bare stage.
-  for (let i = 0; i < 40; i++) {
+  // Spare room above (tall screens): tilt up so the audience sits just above the board, showing the hall and its lights
+  for (let i = 0; i < 60; i++) {
     const b = bounds();
-    if (b.lo <= -0.82 || b.hi >= 0.6) break;
-    const top = tmpV.set(0, 3.2, -9.5).project(camera).y; // top of the back-wall timing lights
-    if (top <= 0.9 || (b.lo + Math.max(b.hi, top)) / 2 <= 0) break; // lights at the edge, or audience and lights centred
+    if (b.lo <= floor + 0.02 || b.hi >= 0.72) break;
+    if (tmpV.set(0, 3.2, -9.5).project(camera).y <= 0.92) break;
     camera.rotateX(0.01); camera.updateMatrixWorld();
   }
+  // Scaling x and y (not z) by tan(fov/2) makes the board project exactly as laid out for a half-height of 1.
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2); board.rig.scale.set(t, t, 1);
   renderer.setSize(w, h, false);
   renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
 }
-/** Show the room inside host (the full-screen audience view). Returns false while a headset session is running. */
+/* Mouse and touch on the board */
+const pointer = new THREE.Vector2();
+function boardRegionAt(e) {
+  if (mode !== 'fixed' || !board) return null;
+  const r = renderer.domElement.getBoundingClientRect();
+  pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  scene.updateMatrixWorld();
+  raycaster.setFromCamera(pointer, camera);
+  return regionAt(raycaster.intersectObject(board.mesh, false)[0], board.regions, boardLayout);
+}
+function onBoardMove(e) {
+  const r = boardRegionAt(e);
+  renderer.domElement.style.cursor = r ? 'pointer' : 'default';
+  const id = e.pointerType === 'mouse' ? (r?.id || null) : null;
+  if (id !== hoverId) { hoverId = id; lastRead = 0; }
+}
+function onBoardClick(e) {
+  const r = boardRegionAt(e);
+  if (r) { App.stage.press(r.id); lastRead = 0; }
+}
+/** Show the theatre inside host (the full-screen theatre view). Returns false while a headset session is running. */
 export function mountFixed(app, host) {
   App = app;
   ensureRenderer();
@@ -491,9 +558,11 @@ export function mountFixed(app, host) {
   mode = 'fixed'; fixedHost = host;
   host.append(renderer.domElement);
   renderer.domElement.setAttribute('aria-hidden', 'true');
-  lastPanelKey = ''; lastRead = 0; audienceKey = ''; fixedCount = -1;
+  renderer.domElement.addEventListener('pointermove', onBoardMove);
+  renderer.domElement.addEventListener('click', onBoardClick);
+  lastRead = 0; audienceKey = ''; fixedCount = -1; boardKey = ''; hoverId = null;
   world.userData.baseY = 0; world.position.y = 0;
-  monitor.visible = false; // on a flat screen the lectern panel is part of the page, anchored to the bottom
+  monitor.visible = false; // on a flat screen the board hangs from the camera instead (anchored to the bottom)
   fixedRO = new ResizeObserver(fitFixed); fixedRO.observe(host);
   fitFixed();
   renderer.setAnimationLoop(fixedFrame);
@@ -503,7 +572,24 @@ export function unmountFixed() {
   if (mode !== 'fixed') return;
   renderer.setAnimationLoop(null);
   if (fixedRO) fixedRO.disconnect();
+  renderer.domElement.removeEventListener('pointermove', onBoardMove);
+  renderer.domElement.removeEventListener('click', onBoardClick);
+  renderer.domElement.style.cursor = '';
+  if (board) board.rig.visible = false;
   fixedRO = null; fixedHost = null; mode = null;
   overlay.prepend(renderer.domElement);
 }
-export const debugState = () => ({ mode, fov: camera ? Math.round(camera.fov) : null, camZ: camera ? +camera.position.z.toFixed(2) : null, presenting: !!renderer?.xr?.isPresenting, avatars: avatars.length, signal: state?.signal, primary: state?.primary?.label || null, secondary: state?.secondary?.label || null, prompt: state?.prompt || '' });
+export const debugState = () => ({ mode, fov: camera ? Math.round(camera.fov) : null, camZ: camera ? +camera.position.z.toFixed(2) : null, presenting: !!renderer?.xr?.isPresenting, avatars: avatars.length, signal: state?.signal, primary: state?.primary?.enabled ? plain(state.primary.label) : null, secondary: state?.secondary?.enabled ? plain(state.secondary.label) : null, prompt: state?.prompt || '', boardTop: +boardTopNdc.toFixed(2), layout: boardLayout });
+
+/** Test helper: where on the page a board region's centre is (client pixels), so tests can click it. */
+export function boardRegionScreen(id) {
+  if (mode !== 'fixed' || !board) return null;
+  const r = board.regions.find((x) => x.id === id); if (!r) return null;
+  const [W, H] = BOARD[boardLayout];
+  const u = (r.x + r.w / 2) / W, v = 1 - (r.y + r.h / 2) / H;
+  scene.updateMatrixWorld();
+  const p = new THREE.Vector3(u - 0.5, (v - 0.5) * board.ratio, 0).applyMatrix4(board.mesh.matrixWorld).project(camera);
+  const rect = renderer.domElement.getBoundingClientRect();
+  return { x: rect.left + (p.x + 1) / 2 * rect.width, y: rect.top + (1 - p.y) / 2 * rect.height };
+}
+export const boardRegions = () => (board ? board.regions.map((r) => r.id) : []);
