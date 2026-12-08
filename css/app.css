@@ -406,3 +406,8 @@ body.stage-open{overflow:hidden}
 .imp b{display:block;font-size:17px;margin:2px 0}
 .imp.good{border-left-color:var(--good)}.imp.good small{color:var(--good)}
 .imp.bad{border-left-color:var(--warn)}
+
+/* v5.9: full-house 2D audience (many rows), unfolded option groups */
+.audience.crowd{flex-wrap:wrap;align-content:flex-end;height:auto;min-height:170px;row-gap:0;padding-top:10px}
+.audience.crowd .person{zoom:.6;margin:-6px -2px}
+.more-title{font-weight:700;margin-bottom:6px}

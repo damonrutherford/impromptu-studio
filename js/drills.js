@@ -82,7 +82,7 @@
     if (D.area !== area && D.phase === 'idle') { D.area = area; D.rouletteMode = null; D.landed = null; D.libCol = null; if (D.view !== 'intro') showView('intro'); }
     D.area = area;
     $('drill-' + tab).classList.remove('hidden');
-    if (tab === 'play') { if (D.phase === 'idle' && D.view === 'intro') renderIntro(); audience.render(); $('drill-audience-select').value = String(prefs.get('audience')); renderGuide(); }
+    if (tab === 'play') { if (D.phase === 'idle' && D.view === 'intro') renderIntro(); audience.render(); renderGuide(); }
     if (tab === 'library') renderLibrary();
     if (tab === 'progress') renderProgress();
   }
@@ -184,6 +184,7 @@
       return S.rounds.length ? finishSession() : abortSession();
     }
     D.round = { drillId, def, params, stages };
+    App.audience.reroll(); // Random audience: a new mix every round
     D.stages = stages; D.results = []; D.idx = 0;
     D.live = def.live(params) || {};
     D.tracker = new analysis.LiveTracker({ frameMs: CFG.frameMs, pauseMs: D.live.pauseMs || CFG.pauseMs, minRms: CFG.minRms });
@@ -686,9 +687,8 @@
       renderIntro();
       $('drill-rounds').value = rounds;
     };
-    $('drill-audience-select').onchange = () => prefs.set('audience', $('drill-audience-select').value);
     $('drill-structure').onchange = () => { D.structSel = D.structSel || {}; D.structSel[guideKey()] = $('drill-structure').value; renderGuide(); };
-    prefs.onChange((name) => { if (name === 'audience' || name === 'audienceType' || name === 'liveReactions' || name === '*') { audience.render(); $('drill-audience-select').value = String(prefs.get('audience')); } });
+    prefs.onChange((name) => { if (name === 'liveReactions' || name === '*') audience.render(); });
     $('drill-stop').onclick = stop;
     $('drill-done').onclick = () => { if (D.phase === 'speaking') endStage(); };
     $('between-end').onclick = () => { clearInterval(D.countdown); clearTimeout(D.spinTimer); D.session && D.session.rounds.length ? finishSession() : abortSession(); };

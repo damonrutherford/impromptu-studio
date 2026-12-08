@@ -1,6 +1,6 @@
 /* Shared virtual audience: renders listeners and reacts to live pause/flow events.
    Used by Impromptu Studio, every drill and (via the same settings) the 3D/VR stage.
-   Settings: prefs 'audience' (size), 'audienceType' (who is watching) and 'liveReactions'.
+   Settings: per activity in prefs 'audienceByArea' (type, movement, size; see below) and app-wide 'liveReactions'.
    All characters are original designs made for this app. */
 'use strict';
 (function () {
@@ -41,7 +41,61 @@
   TYPES.mixed.pause = MIX.map((k, i) => TYPES[k].pause[i % 4]);
   TYPES.mixed.flow = MIX.map((k, i) => TYPES[k].flow[i % 4]);
 
-  const typeOf = () => (TYPES[App.ui.prefs.get('audienceType')] ? App.ui.prefs.get('audienceType') : 'people');
+  /* ---------- Per-activity audience settings ----------
+     Each activity (Impromptu Studio, each drill, Roulette) keeps its own { type, motion, size }.
+     type: an audience type or 'random'; motion: 'lively' | 'subtle' | 'distracted'; size: '0' | 'small' | 'large'.
+     'random' picks a new type, movement and size every round (App.audience.reroll). */
+  // The theatre's rows, front to back (seats per row). Large fills every seat; js/vr.js builds the same rows.
+  const HALL_ROWS = [6, 8, 8, 10, 10, 12, 12];
+  const HALL_SEATS = HALL_ROWS.reduce((a, b) => a + b, 0);
+  const SIZES = { 0: 0, small: 6, large: HALL_SEATS };
+  const MOTIONS = ['lively', 'subtle', 'distracted'];
+  let area = 'impromptu';
+  const rolled = {}, listeners = [];
+  function defaults() {
+    // First run after the update: start from the old app-wide choices
+    const p = App.ui.prefs, old = String(p.get('audience') || '6');
+    return { type: TYPES[p.get('audienceType')] ? p.get('audienceType') : 'people',
+      motion: old.endsWith('c') ? 'distracted' : p.get('audienceMotion') === 'subtle' ? 'subtle' : 'lively',
+      size: old === '0' ? '0' : parseInt(old, 10) > 10 ? 'large' : 'small' };
+  }
+  function settingsFor(a = area) {
+    const all = App.ui.prefs.get('audienceByArea') || {}, s = { ...defaults(), ...(all[a] || {}) };
+    if (s.type !== 'random' && !TYPES[s.type]) s.type = 'people';
+    if (!MOTIONS.includes(s.motion)) s.motion = 'lively';
+    if (!(s.size in SIZES)) s.size = 'small';
+    return s;
+  }
+  const notify = () => listeners.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
+  function setSetting(key, value, a = area) {
+    const all = { ...(App.ui.prefs.get('audienceByArea') || {}) };
+    all[a] = { ...settingsFor(a), [key]: value };
+    App.ui.prefs.set('audienceByArea', all);
+    if (key === 'type' && value === 'random') reroll(a, true); else notify();
+  }
+  /** A new random audience for this round (only when the activity's type is 'random'). */
+  function reroll(a = area, force = false) {
+    if (settingsFor(a).type !== 'random') return false;
+    const pick = (list) => list[Math.floor(Math.random() * list.length)];
+    const prev = rolled[a];
+    let next;
+    do next = { type: pick(Object.keys(TYPES)), motion: pick(MOTIONS), size: pick(['small', 'large']) };
+    while (prev && !force && next.type === prev.type && next.size === prev.size);
+    rolled[a] = next;
+    if (a === area) notify();
+    return true;
+  }
+  /** The audience actually shown now: the activity's choices, or this round's random roll. */
+  function current(a = area) {
+    const s = settingsFor(a);
+    if (s.type !== 'random') return { ...s, random: false };
+    if (!rolled[a]) { const save = area; reroll(a, true); area = save; }
+    return { ...rolled[a], random: true };
+  }
+  function setArea(a) { if (a && a !== area) { area = a; notify(); } }
+  const onChange = (f) => listeners.push(f);
+  const typeOf = () => current().type;
+  const countOf = () => SIZES[current().size] || 0;
   /** Which character sits in seat i (also used by the 3D stage so both views match). */
   function seatKind(type, i) {
     const kind = type === 'mixed' ? MIX[i % MIX.length] : type;
@@ -92,8 +146,7 @@
   const reducedMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   function motionLevel() {
     if (reducedMotion()) return 'still';
-    const m = App.ui.prefs.get('audienceMotion');
-    return m === 'subtle' ? 'subtle' : 'lively';
+    return current().motion === 'subtle' ? 'subtle' : 'lively'; // a distracted audience still moves like a lively one
   }
   const GESTURES = { lively: ['g-left', 'g-right', 'g-tilt', 'g-fidget', 'g-whisper', 'g-left', 'g-right', 'g-lean'], subtle: ['g-left', 'g-right'] };
   const GESTURE_CLASSES = ['g-left', 'g-right', 'g-tilt', 'g-fidget', 'g-whisper-l', 'g-whisper-r', 'g-lean'];
@@ -131,18 +184,19 @@
       setTimeout(() => p.classList.remove(g), g === 'g-fidget' ? 1000 : 1300 + Math.random() * 900);
     }, 200);
     function render() {
-      const val = String(prefs.get('audience')), n = parseInt(val, 10) || 0, view = $(ids.view);
+      const cur = current(), n = SIZES[cur.size] || 0, view = $(ids.view), distracted = cur.motion === 'distracted';
       if (!view) return;
-      const type = typeOf(), T = TYPES[type];
-      view.innerHTML = ''; view.classList.toggle('off', n === 0);
+      const type = cur.type, T = TYPES[type];
+      view.innerHTML = ''; view.classList.toggle('off', n === 0); view.classList.toggle('crowd', n > 15);
       view.dataset.type = type;
-      $(ids.caption).textContent = n === 0 ? 'Audience hidden'
-        : val.endsWith('c') ? `Challenging audience: some of the ${T.noun} are already distracted.`
-          : type === 'people' ? `A ${n > 10 ? 'large' : 'small'}, friendly audience is listening.` : `A ${n > 10 ? 'large' : 'small'} audience of ${T.noun} is listening.`;
+      const size = n > 15 ? 'packed, full-house' : 'small';
+      $(ids.caption).textContent = (cur.random && n ? '🎲 This round: ' : '') + (n === 0 ? 'Audience hidden'
+        : distracted ? `A ${size} audience of ${T.noun}; some are already distracted. Win them over!`
+          : type === 'people' ? `A ${size}, friendly audience is listening.` : `A ${size} audience of ${T.noun} is listening.`);
       for (let i = 0; i < n; i++) {
         const seat = seatKind(type, i), c = colours(seat, i);
         const p = document.createElement('div');
-        p.className = `person k-${seat.variant}` + (val.endsWith('c') && i % 4 === 1 ? ' distracted' : '');
+        p.className = `person k-${seat.variant}` + (distracted && i % 4 === 1 ? ' distracted' : '');
         p.style.setProperty('--skin', c.skin);
         p.style.setProperty('--shirt', c.shirt);
         p.style.animationDelay = i * 0.21 + 's';
@@ -151,7 +205,7 @@
       }
     }
     function react(kind) {
-      if (!prefs.get('liveReactions') || (parseInt(prefs.get('audience'), 10) || 0) === 0) return;
+      if (!prefs.get('liveReactions') || !countOf()) return;
       const T = TYPES[typeOf()];
       const people = [...$(ids.view).children], msg = $(ids.message);
       clearTimeout(timer);
@@ -171,28 +225,38 @@
     /** Applause when a speech ends (not for 'still'). */
     function applaud(ms = 2600) {
       const view = $(ids.view);
-      if (!view || motionLevel() === 'still' || (parseInt(prefs.get('audience'), 10) || 0) === 0) return;
+      if (!view || motionLevel() === 'still' || !countOf()) return;
       [...view.children].forEach((p, i) => { if (!p.classList.contains('distracted') || i % 2) p.classList.add('applaud'); });
       clearTimeout(clapTimer);
       clapTimer = setTimeout(() => [...view.children].forEach((p) => p.classList.remove('applaud')), ms);
     }
+    onChange(render);
     return { render, react, clear, applaud };
   }
 
-  /** Every <select data-audience-pref="audience|audienceType"> stays in step with the saved setting. */
+  /** Pickers: <select data-audience-pref="type|motion|size"> in each activity's audience panel edit that activity's audience. */
   function bindPickers() {
-    const { prefs } = App.ui;
-    document.querySelectorAll('select[data-audience-pref="audienceType"]').forEach((s) => { if (!s.options.length) s.innerHTML = typeOptions(); });
-    const sync = () => document.querySelectorAll('[data-audience-pref]').forEach((s) => { s.value = String(prefs.get(s.dataset.audiencePref)); });
+    document.querySelectorAll('select[data-audience-pref="type"]').forEach((s) => { if (!s.options.length) s.innerHTML = typeOptions(); });
+    const sync = () => {
+      const s = settingsFor(), cur = current();
+      document.querySelectorAll('[data-audience-pref]').forEach((el) => {
+        const k = el.dataset.audiencePref;
+        el.value = String(k === 'type' ? s.type : s.type === 'random' ? cur[k] : s[k]); // with Random, show this round's roll
+        el.disabled = k !== 'type' && s.type === 'random'; // Random sets movement and size too
+        el.title = el.disabled ? 'Random picks the movement and size each round' : '';
+      });
+    };
     document.addEventListener('change', (e) => {
-      const s = e.target.closest && e.target.closest('[data-audience-pref]');
-      if (s) prefs.set(s.dataset.audiencePref, s.value);
+      const el = e.target.closest && e.target.closest('[data-audience-pref]');
+      if (el) setSetting(el.dataset.audiencePref, el.value);
     });
-    prefs.onChange((name) => { if (name === 'audience' || name === 'audienceType' || name === 'audienceMotion' || name === '*') sync(); });
+    onChange(sync);
+    App.ui.prefs.onChange((name) => { if (name === 'audienceByArea' || name === '*') sync(); });
     sync();
   }
 
-  const typeOptions = () => Object.entries(TYPES).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join('');
+  const typeOptions = () => Object.entries(TYPES).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join('') + '<option value="random">🎲 Random (type, movement and size)</option>';
 
-  App.audience = { create, TYPES, MIX, seatKind, colours, typeOf, bindPickers, typeOptions, motionLevel };
+  App.audience = { create, TYPES, MIX, seatKind, colours, typeOf, countOf, bindPickers, typeOptions, motionLevel,
+    HALL_ROWS, HALL_SEATS, SIZES, settingsFor, setSetting, current, reroll, setArea, onChange, area: () => area };
 })();

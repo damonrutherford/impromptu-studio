@@ -80,6 +80,7 @@
       q = from[Math.floor(Math.random() * from.length)];
     }
     S.topic = q; S.attempts = []; S.current = null; S.phase = 'idle';
+    App.audience.reroll(); // Random audience: a new mix for every question
     renderRoundChip();
     $('session-summary').classList.add('hidden');
     $('topic').textContent = q.question;
@@ -494,10 +495,9 @@
       if (!added.length) { themeMsg('Those topics are already in your “' + category + '” deck. Try a different theme.'); return; }
       refreshCategories(category);
       $('difficulty').value = 'All';
-      themeMsg(`Added ${added.length} topics to “${category}”. That deck is now selected; press New question for the next one.`);
+      themeMsg(`Added ${added.length} topics as a new deck, “${category}”, shown below. It's selected on the Play screen: press New question to practise them.`);
       $('theme-input').value = '';
-      chooseQuestion(added[0].id);
-      App.onDecksChanged?.();
+      App.onDecksChanged?.(category);
     } catch (e) { themeMsg('Could not generate topics: ' + e.message); }
     finally { b.textContent = 'Generate 8 topics'; updateAIButtons(); }
   }
@@ -558,7 +558,7 @@
     $('theme-generate').onclick = generateTopics;
     $('theme-input').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); if (!$('theme-generate').disabled) generateTopics(); } };
     prefs.onChange((name) => {
-      if (name === 'audience' || name === 'audienceType' || name === '*') renderAudience();
+      if (name === 'liveReactions' || name === '*') renderAudience();
       if (name === 'timerDirection' || name === '*') renderClock(0);
       if (name === '*') { $('auto-record').checked = !!prefs.get('autoRecord'); $('preset').value = prefs.get('preset'); applyPreset(); }
     });

@@ -1,5 +1,17 @@
 # Impromptu Studio 5.1
 
+## What's new in 5.9
+
+- **Impromptu's AI topics are in its Library tab**, like the other activities, together with your topic decks. A new deck appears in the library straight away and is selected on the Play screen.
+- **Nothing is folded away in "Set up your session".** A drill's extra options are always shown.
+- **Each activity has its own audience.** Impromptu Studio, every drill and Roulette each remember their own audience type, movement and size; audience settings are no longer in the ⚙ cog ("Audience reacts to my pauses" stays there). The first time, every activity starts from your previous app-wide choice.
+- **🎲 Random audience:** choose *Random* as the audience type and you get a new mix of type, movement and size every round. The caption says what you got.
+- **Movement: Lively, Subtle or Distracted.** Distracted (formerly a size) starts with some listeners already distracted; win them over.
+- **Large means a full house.** The theatre now has seven raked rows (66 seats), and Large fills every one; the camera frames the whole crowd. The 2D panel shows them in rows.
+- **In VR:**
+  - the board has **⚙ Settings**, which leaves VR and opens the activity's set-up page, and **↺ Reset position**;
+  - **move the board** by pointing at it and holding **grip**; let go to drop it there. It stays where you put it next time. *Reset VR board position* is also under ⚙ → VR compatibility.
+
 ## What's new in 5.8
 
 - **No more per-activity Settings tab.** Activities have **Play**, **Library** and **Progress**.

@@ -44,6 +44,7 @@
     if (leavingPlay && current.area === 'impromptu' && App.practice.isBusy()) { App.practice.stop(); toast('Practice stopped'); }
     if (leavingPlay && current.area !== 'impromptu' && App.drillsUI.isBusy()) { App.drillsUI.stop(); toast('Drill stopped — nothing saved'); }
     current = next;
+    if (next.area !== 'home' && next.area !== 'settings') App.audience.setArea(next.area); // each activity has its own audience
     for (const id of SECTIONS) $(id).classList.add('hidden');
     $('nav-settings').setAttribute('aria-current', next.area === 'settings' ? 'page' : 'false');
     if (next.area === 'home') { $('home').classList.remove('hidden'); renderHome(); }
@@ -73,6 +74,7 @@
     if (t) go(current.area, t.dataset.areaTab);
   });
   $('brand').onclick = () => go('home');
+  $('vr-board-reset').onclick = () => { App.ui.prefs.set('vrBoardPose', null); App.vrModule?.().then((m) => m.resetBoardPose()).catch(() => {}); toast('The VR board will be back in front of you'); };
   $('brand').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go('home'); } };
 
   /* ---------- Home page ---------- */
@@ -225,7 +227,7 @@
 
   /* Settings */
   const checks = { 'auto-stage': 'autoStage', 'vr-seated': 'vrSeated', 'browser-speech': 'browserSpeech', 'auto-save': 'autoSave', 'auto-ai': 'autoAI', 'live-reactions': 'liveReactions', sound: 'sound' };
-  const selects = { audience: 'audience', selection: 'selection', 'timer-direction': 'timerDirection' };
+  const selects = { selection: 'selection', 'timer-direction': 'timerDirection' };
   function effectiveTheme(m) { return m === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : m; }
   function applyPrefs() {
     const p = prefs.values;
@@ -305,7 +307,15 @@
     App.customTopics.removeCategory(store, b.dataset.deck);
     renderDecks(); App.practice.refreshCategories();
   };
-  App.onDecksChanged = renderDecks;
+  // A new or deleted deck: refresh the deck list and the library (showing the new deck when one is given)
+  App.onDecksChanged = (category) => {
+    renderDecks();
+    if (!$('library').classList.contains('hidden')) {
+      refreshLibraryCats();
+      if (category) { $('librarycat').value = category; $('library-filter').value = 'visible'; $('search').value = ''; }
+      renderLibrary();
+    }
+  };
 
   /* AI status, personal key and usage */
   function renderAIStatus() {

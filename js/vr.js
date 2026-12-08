@@ -44,21 +44,23 @@ function buildScene() {
   scene.add(new THREE.HemisphereLight(0xfff1dd, 0x1a1420, 2.2));
   const stageSpot = new THREE.SpotLight(0xfff0d0, 30, 12, 0.6, 0.5, 1.2); stageSpot.position.set(0, 4.2, -2.5); stageSpot.target.position.set(0, 0, 0);
   world.add(stageSpot, stageSpot.target);
-  const house = new THREE.PointLight(0xffd9a8, 24, 16, 1.3); house.position.set(0, 3.6, -5); world.add(house);
+  const house = new THREE.PointLight(0xffd9a8, 30, 20, 1.2); house.position.set(0, 3.9, -6); world.add(house);
 
   // The hall. You stand on the stage at the origin (y = 0 is the stage top); the hall floor sits 0.45 m lower.
   hall = new THREE.Group(); hall.position.y = -0.45; world.add(hall);
-  box(12, 0.1, 14, lam(0x3a2230), 0, -0.05, -5, hall);   // carpet
-  box(12, 0.1, 14, lam(0x14161d), 0, 4.95, -5, hall);    // ceiling
-  box(12, 5, 0.2, lam(0x2a3142), 0, 2.5, -9.6, hall);    // back wall
-  box(0.2, 5, 14, lam(0x283040), -6, 2.5, -5, hall);     // side walls
-  box(0.2, 5, 14, lam(0x283040), 6, 2.5, -5, hall);
+  const rows = App.audience.HALL_ROWS, backZ = -2.9 - rows.length * 1.1 - 0.4; // seven rows: back wall at about -11
+  const depth = 2.3 - backZ, midZ = (2.3 + backZ) / 2;
+  box(12, 0.1, depth, lam(0x3a2230), 0, -0.05, midZ, hall);   // carpet
+  box(12, 0.1, depth, lam(0x14161d), 0, 4.95, midZ, hall);    // ceiling
+  box(12, 5, 0.2, lam(0x2a3142), 0, 2.5, backZ, hall);        // back wall
+  box(0.2, 5, depth, lam(0x283040), -6, 2.5, midZ, hall);     // side walls
+  box(0.2, 5, depth, lam(0x283040), 6, 2.5, midZ, hall);
   box(12, 5, 0.2, lam(0x6e1b26), 0, 2.5, 2.2, hall);     // curtain behind you
   box(7, 0.45, 3.4, lam(0x6b4a2f), 0, 0.225, 0.3, hall); // stage
   box(7, 0.04, 0.06, lam(0xd8b26a), 0, 0.45, -1.4, hall); // gold stage edge
 
   // Raked theatre seating: four rows, each a little higher than the one in front
-  const ROWS = [{ z: -2.9, n: 6 }, { z: -4.0, n: 8 }, { z: -5.1, n: 8 }, { z: -6.2, n: 10 }];
+  const ROWS = rows.map((n, r) => ({ z: -2.9 - r * 1.1, n })); // shared with the 2D audience (App.audience.HALL_ROWS)
   const seatMat = lam(0x7a2f3a), backMat = lam(0x5d222b), riserMat = lam(0x32202a);
   const seatGeo = new THREE.BoxGeometry(0.46, 0.08, 0.44), backGeo = new THREE.BoxGeometry(0.46, 0.55, 0.06);
   seatSpots = [];
@@ -76,11 +78,12 @@ function buildScene() {
   seatSpots.sort((p, q) => p.r - q.r || Math.abs(p.x) - Math.abs(q.x));
 
   // Timing lights on the back wall, above the audience, so they never hide anyone
-  box(3.6, 1.1, 0.08, lam(0x161a22), 0, 3.0, -9.52, hall);
+  box(3.6, 1.1, 0.08, lam(0x161a22), 0, 3.9, backZ + 0.08, hall);
   ['g', 'a', 'r'].forEach((k, i) => {
     const m = new THREE.Mesh(new THREE.CircleGeometry(0.4, 40), new THREE.MeshBasicMaterial({ color: LIGHT[k] }));
-    m.position.set((i - 1) * 1.1, 3.0, -9.47); hall.add(m); wallLights[k] = m;
+    m.position.set((i - 1) * 1.1, 3.9, backZ + 0.13); hall.add(m); wallLights[k] = m;
   });
+  wallLights.top = new THREE.Vector3(0, 3.9 - 0.45 + 0.55, backZ); // world-space top of the lights, for camera framing
   setWallLights('idle');
 
   // The lectern top only (no stand): a wooden slab with the control panel on it, tilted towards you and
@@ -92,6 +95,11 @@ function buildScene() {
   box(1.12, 0.02, 0.05, lam(0xd8b26a), 0, -0.37, -0.02, monitor);            // brass lip at the front edge
   panel = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.625), new THREE.MeshBasicMaterial({ map: panelTex, transparent: true, toneMapped: false }));
   monitor.add(panel);
+  // Handle along the top edge: point at the board and hold grip to pick it up
+  const handle = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.42, 4, 12), lam(0xd8b26a));
+  handle.rotation.z = Math.PI / 2; handle.position.set(0, 0.395, 0.01); monitor.add(handle);
+  for (const x of [-0.23, 0.23]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.04, 8), lam(0xd8b26a)); post.position.set(x, 0.38, 0.01); monitor.add(post); }
+  applyBoardPose();
 }
 function setWallLights(signal) {
   const on = lightsFor(signal);
@@ -115,18 +123,20 @@ function addEyes(head, n, z, y = 0.025, size = 0.022, iris = 0x15151c, white = 0
     head.userData.eyes.push(w);
   }
 }
-function buildCharacter(seat, i) {
+function buildCharacter(seat, i, far = false) {
   const c = App.audience.colours(seat, i), skin = new THREE.Color(c.skin), shirt = new THREE.Color(c.shirt);
   const parts = { g: new THREE.Group(), head: new THREE.Group(), bodyMat: lam(shirt), shirt, blink: null };
   const { g, head } = parts;
   // Seated legs (the hall provides the seat itself)
   const legMat = lam(0x262a35);
+  if (!far) {
   const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.38), legMat); thigh.position.set(0, 0.54, 0.14); g.add(thigh);
   const shin = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.42, 0.12), legMat); shin.position.set(0, 0.27, 0.31); g.add(shin);
+  } // far rows: legs are hidden by the seats in front, so they are not built
   head.position.y = 1.13; g.add(head);
   // Hands rest on the lap; they come together to applaud
   const handMat = seat.variant === 'robots' ? lam(0x77808d) : seat.variant === 'penguin' ? lam(0x1f2430) : seat.variant === 'vampire' ? lam(skin) : lam(skin.clone().offsetHSL(0, 0, -0.04));
-  parts.hands = [-1, 1].map((s) => { const h = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), handMat); h.position.set(s * 0.13, 0.6, 0.2); g.add(h); return h; });
+  parts.hands = far ? null : [-1, 1].map((s) => { const h = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), handMat); h.position.set(s * 0.13, 0.6, 0.2); g.add(h); return h; });
   switch (seat.variant) {
     case 'alien': { // round visitor with antennae and one to three eyes
       const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 12), parts.bodyMat); body.scale.set(1, 1.3, 0.95); body.position.y = 0.74; g.add(body);
@@ -208,7 +218,7 @@ function buildAudience(n, type) {
   for (const a of avatars) hall.remove(a.group);
   avatars = [];
   seatPositions(n).forEach((pos, i) => {
-    const p = buildCharacter(App.audience.seatKind(type, i), i);
+    const p = buildCharacter(App.audience.seatKind(type, i), i, i >= 32);
     p.g.position.copy(pos);
     p.g.lookAt(0, pos.y, 0.4); // face the speaker
     hall.add(p.g);
@@ -297,8 +307,18 @@ function drawBoard(c, layout, m, hover, opts = {}) {
   rr(c, 0, 0, W, H, 40, '#132033');
   c.strokeStyle = '#2f4560'; c.lineWidth = 5; c.beginPath(); c.roundRect(3, 3, W - 6, H - 6, 38); c.stroke();
 
-  // Header: activity name and chips (⚙ Settings is a page button in the bottom-right corner)
-  const right = W - pad;
+  // Header: activity name and chips. On a flat screen ⚙ Settings is a page button in the corner;
+  // in VR the board carries its own Settings (leaves VR) and Reset position buttons.
+  let right = W - pad;
+  if (opts.vr) {
+    for (const [id, label] of [['vr-settings', '⚙  Settings'], ['vr-reset', '↺  Reset position']]) {
+      c.font = font(28, 750); const bw = c.measureText(label).width + 44;
+      rr(c, right - bw, 36, bw, 56, 28, hover === id ? '#36507a' : '#24344c');
+      text(label, right - bw / 2, 64, 28, '#e9edf7', 750, 'center');
+      regions.push({ id, x: right - bw, y: 36, w: bw, h: 56 });
+      right -= bw + 14;
+    }
+  }
   text(m.title.toUpperCase(), pad, 64, 30, '#79ddb8', 800, 'left', tall ? right - pad - 10 : 560);
   const chipY = tall ? 130 : 64;
   let cx = tall ? pad : right;
@@ -430,7 +450,17 @@ function drawStrip(c, m, hover) {
   return regions;
 }
 
-let boardKey = '', hoverId = null, panelRegions = [];
+let boardKey = '', hoverId = null, panelRegions = [], grabbedBy = null;
+/* Where the board sits in VR: remembered after you move it (prefs 'vrBoardPose', in room coordinates). */
+const BOARD_HOME = { p: [0, 0.98, -0.6], r: [-0.75, 0, 0] };
+function applyBoardPose() {
+  const pose = App.ui.prefs.get('vrBoardPose');
+  if (pose && Array.isArray(pose.p) && pose.p.length === 3 && Array.isArray(pose.q) && pose.q.length === 4 && pose.p.concat(pose.q).every(Number.isFinite)) {
+    monitor.position.fromArray(pose.p); monitor.quaternion.fromArray(pose.q);
+  } else { monitor.position.fromArray(BOARD_HOME.p); monitor.rotation.set(...BOARD_HOME.r); }
+}
+function saveBoardPose() { App.ui.prefs.set('vrBoardPose', { p: monitor.position.toArray().map((v) => +v.toFixed(3)), q: monitor.quaternion.toArray().map((v) => +v.toFixed(4)) }); }
+export function resetBoardPose() { App.ui.prefs.set('vrBoardPose', null); if (monitor) applyBoardPose(); }
 function update(now) {
   if (now - lastRead > 100) {
     lastRead = now;
@@ -457,15 +487,20 @@ function regionAt(hit, regions, layout) {
   const x = hit.uv.x * W, y = (1 - hit.uv.y) * H;
   return regions.find((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) || null;
 }
-function controllerRegion(ctrl) {
+function aim(ctrl) {
   rayMatrix.identity().extractRotation(ctrl.matrixWorld);
   raycaster.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);
   raycaster.ray.direction.set(0, 0, -1).applyMatrix4(rayMatrix);
+}
+function controllerRegion(ctrl) {
+  aim(ctrl);
   return regionAt(raycaster.intersectObject(panel, false)[0], panelRegions, 'wide');
 }
 function doAction(which, source, ctrl) {
   const r = which === 'primary' && ctrl ? controllerRegion(ctrl) : null;
   const pulse = () => { try { source?.gamepad?.hapticActuators?.[0]?.pulse?.(0.5, 60); } catch { /* no haptics */ } };
+  if (r && r.id === 'vr-settings') { pulse(); stop(); App.stage.press('settings'); window.scrollTo(0, 0); return true; } // leave VR for the set-up page
+  if (r && r.id === 'vr-reset') { pulse(); resetBoardPose(); return true; }
   if (r && r.id !== 'settings') { App.stage.press(r.id); pulse(); lastRead = 0; return true; }
   const a = which === 'primary' ? state?.primary : state?.secondary;
   if (!a || !a.enabled) return false;
@@ -495,7 +530,16 @@ function ensureRenderer() {
     const c = renderer.xr.getController(i);
     c.addEventListener('connected', (e) => { c.userData.source = e.data; });
     c.addEventListener('select', () => doAction('primary', c.userData.source, c)); // pointing at the board presses what you point at
-    c.addEventListener('squeeze', () => doAction('secondary', c.userData.source));
+    // Grip: pointing at the board picks it up (release to drop it there); otherwise grip does the second action.
+    c.addEventListener('squeezestart', () => {
+      aim(c);
+      if (!grabbedBy && raycaster.intersectObject(monitor, true).length) {
+        grabbedBy = c; c.userData.grabbed = true; c.attach(monitor);
+        try { c.userData.source?.gamepad?.hapticActuators?.[0]?.pulse?.(0.4, 40); } catch { /* no haptics */ }
+      }
+    });
+    c.addEventListener('squeezeend', () => { if (grabbedBy === c) { world.attach(monitor); grabbedBy = null; saveBoardPose(); } });
+    c.addEventListener('squeeze', () => { if (c.userData.grabbed) { c.userData.grabbed = false; return; } doAction('secondary', c.userData.source); });
     const ray = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0x74dbb5 }));
     ray.scale.z = 2; c.add(ray);
     scene.add(c);
@@ -518,7 +562,7 @@ export async function start(app, newMode, xrSession) {
   ensureRenderer();
   if (mode === 'fixed') unmountFixed();
   mode = 'vr'; boardKey = '';
-  monitor.visible = true;
+  monitor.visible = true; applyBoardPose();
   if (board) board.rig.visible = false;
   lastRead = 0; audienceKey = '';
   camera.position.set(0, 1.6, 0);
@@ -628,7 +672,7 @@ function fitFixed() {
   for (let i = 0; i < 60; i++) {
     const b = bounds();
     if (b.lo <= floor + 0.02 || b.hi >= 0.72) break;
-    if (tmpV.set(0, 3.2, -9.5).project(camera).y <= 0.92) break;
+    if (tmpV.copy(wallLights.top).project(camera).y <= 0.92) break;
     camera.rotateX(0.01); camera.updateMatrixWorld();
   }
   // Scaling x and y (not z) by tan(fov/2) makes the board project exactly as laid out for a half-height of 1.
@@ -685,7 +729,7 @@ export function unmountFixed() {
   fixedRO = null; fixedHost = null; mode = null;
   overlay.prepend(renderer.domElement);
 }
-export const debugState = () => ({ mode, fov: camera ? Math.round(camera.fov) : null, camZ: camera ? +camera.position.z.toFixed(2) : null, presenting: !!renderer?.xr?.isPresenting, avatars: avatars.length, signal: state?.signal, primary: state?.primary?.enabled ? plain(state.primary.label) : null, secondary: state?.secondary?.enabled ? plain(state.secondary.label) : null, prompt: state?.prompt || '', boardTop: +boardTopNdc.toFixed(2), layout: boardLayout });
+export const debugState = () => ({ mode, fov: camera ? Math.round(camera.fov) : null, camZ: camera ? +camera.position.z.toFixed(2) : null, presenting: !!renderer?.xr?.isPresenting, avatars: avatars.length, signal: state?.signal, primary: state?.primary?.enabled ? plain(state.primary.label) : null, secondary: state?.secondary?.enabled ? plain(state.secondary.label) : null, prompt: state?.prompt || '', boardTop: +boardTopNdc.toFixed(2), layout: boardLayout, boardPos: monitor ? monitor.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)) : null, grabbed: !!grabbedBy, vrRegions: panelRegions.map((r) => r.id) });
 
 /** Test helper: where on the page a board region's centre is (client pixels), so tests can click it. */
 export function boardRegionScreen(id) {

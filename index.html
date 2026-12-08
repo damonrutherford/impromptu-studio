@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Impromptu Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2357ca9c'/%3E%3Cpath d='M16 7a4 4 0 0 0-4 4v5a4 4 0 0 0 8 0v-5a4 4 0 0 0-4-4Zm-7 9a7 7 0 0 0 14 0M16 23v3' stroke='%2308251b' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<script src="js/theme-init.js?v=5.8.0"></script>
-<link rel="stylesheet" href="css/app.css?v=5.8.0">
+<script src="js/theme-init.js?v=5.9.0"></script>
+<link rel="stylesheet" href="css/app.css?v=5.9.0">
 </head>
 <body>
 <div class="shell">
@@ -53,16 +53,6 @@
             <label><span class="label">Rounds</span><select id="practice-rounds"><option value="1">1 round</option><option value="2">2 rounds</option><option value="3">3 rounds</option><option value="5">5 rounds</option><option value="10">10 rounds</option></select></label>
             <label class="inline-check" style="align-self:end;padding-bottom:12px"><input type="checkbox" id="auto-record"> Record and measure my speech</label>
           </div>
-          <div class="theme-gen">
-            <label class="label" for="theme-input">Topics from a theme (AI)</label>
-            <div class="theme-row">
-              <input id="theme-input" type="text" maxlength="80" placeholder="e.g. job interviews, travel, leadership" autocomplete="off">
-              <select id="theme-level" aria-label="Difficulty of generated topics"><option value="Mixed">Mixed levels</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select>
-              <button class="secondary" id="theme-generate" disabled>Generate 8 topics</button>
-            </div>
-            <div class="note" id="theme-status">New topics are saved in this browser as their own deck under Topic category.</div>
-          </div>
-          <details class="more-options"><summary>Your topic decks</summary><p class="muted tiny">Decks you generated from a theme. They are saved in this browser only.</p><div id="deck-list"></div></details>
           <div class="topic-label">Your topic <span id="topic-number"></span> <span id="round-chip" class="chip round-chip hidden"></span></div>
           <div id="topic" class="topic">Choose “New question” to begin.</div>
           <div class="chips"><span id="cat-chip" class="chip">Original practice topics</span><span id="level-chip" class="chip">All levels</span></div>
@@ -124,9 +114,9 @@
           <div id="audience-caption" class="muted tiny"></div>
           <div id="react-message" aria-live="polite"></div>
           <div class="audience-pickers">
-            <label><span class="label">Audience</span><select id="imp-audience-type" data-audience-pref="audienceType"></select></label>
-            <label><span class="label">Size</span><select id="imp-audience-size" data-audience-pref="audience"><option value="0">No audience</option><option value="6">Small</option><option value="15">Large</option><option value="15c">Distracted</option></select></label>
-            <label><span class="label">Movement</span><select id="imp-audience-motion" data-audience-pref="audienceMotion"><option value="lively">Lively</option><option value="subtle">Subtle</option></select></label>
+            <label><span class="label">Audience</span><select id="imp-audience-type" data-audience-pref="type"></select></label>
+            <label><span class="label">Size</span><select id="imp-audience-size" data-audience-pref="size"><option value="0">No audience</option><option value="small">Small</option><option value="large">Large (full house)</option></select></label>
+            <label><span class="label">Movement</span><select id="imp-audience-motion" data-audience-pref="motion"><option value="lively">Lively</option><option value="subtle">Subtle</option><option value="distracted">Distracted</option></select></label>
           </div>
           <p class="muted tiny">With recording on, the audience reacts to what you actually do: listeners drift when you pause for a long time and nod when you keep going. This is a simple simulation, not real people.</p>
         </section>
@@ -162,11 +152,11 @@
             </div>
             <div id="drill-setup-form" class="settings"></div>
             <p class="muted tiny" id="drill-intro-settings"></p>
-            <details class="more-options" id="drill-more"><summary>More options</summary>
+            <div class="more-options" id="drill-more"><div class="label more-title">More options</div>
               <div id="drill-settings-form" class="settings"></div>
               <p class="note" id="drill-settings-note"></p>
               <div class="controls"><button class="secondary" id="drill-settings-reset">Restore this drill's defaults</button></div>
-            </details>
+            </div>
             <div class="topic-label">How it works <span class="chip" id="drill-intro-skill"></span></div>
             <p class="drill-summary" id="drill-intro-summary"></p>
             <ol class="list how-list" id="drill-intro-how"></ol>
@@ -243,9 +233,9 @@
           <div id="drill-audience-view" class="audience" aria-hidden="true"></div>
           <div id="drill-audience-caption" class="muted tiny"></div>
           <div id="drill-react-message" aria-live="polite"></div>
-          <label class="audience-picker"><span class="label">Audience</span><select id="drill-audience-type" data-audience-pref="audienceType"></select></label>
-          <label class="audience-picker"><span class="label">Movement</span><select id="drill-audience-motion" data-audience-pref="audienceMotion"><option value="lively">Lively</option><option value="subtle">Subtle</option></select></label>
-          <label class="audience-picker"><span class="label">Size</span><select id="drill-audience-select"><option value="0">No audience</option><option value="6">Small audience</option><option value="15">Large audience</option><option value="15c">Distracted audience</option></select></label>
+          <label class="audience-picker"><span class="label">Audience</span><select id="drill-audience-type" data-audience-pref="type"></select></label>
+          <label class="audience-picker"><span class="label">Movement</span><select id="drill-audience-motion" data-audience-pref="motion"><option value="lively">Lively</option><option value="subtle">Subtle</option><option value="distracted">Distracted</option></select></label>
+          <label class="audience-picker"><span class="label">Size</span><select id="drill-audience-select" data-audience-pref="size"><option value="0">No audience</option><option value="small">Small</option><option value="large">Large (full house)</option></select></label>
           <p class="muted tiny">The audience reacts to what you actually do: listeners drift when you pause for a long time and nod when you keep going. This is a simple simulation, not real people.</p>
         </section>
         <section class="panel">
@@ -303,6 +293,16 @@
       <input id="own-question" type="text" maxlength="160" placeholder="Add your own question" autocomplete="off" aria-label="Add your own question">
       <button class="secondary" id="own-question-add">Add question</button>
     </div>
+    <div class="theme-gen">
+      <label class="label" for="theme-input">Add topics from a theme (AI)</label>
+      <div class="theme-row">
+        <input id="theme-input" type="text" maxlength="80" placeholder="e.g. job interviews, travel, leadership" autocomplete="off">
+        <select id="theme-level" aria-label="Difficulty of generated topics"><option value="Mixed">Mixed levels</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select>
+        <button class="secondary" id="theme-generate" disabled>Generate 8 topics</button>
+      </div>
+      <div class="note" id="theme-status">New topics are saved in this browser as their own deck under Topic category.</div>
+    </div>
+    <div class="setting-group" style="margin:6px 0 14px"><h3 style="font-size:15px">Your topic decks</h3><p class="muted tiny">Decks you generated from a theme. They are saved in this browser only.</p><div id="deck-list"></div></div>
     <div class="settings"><label><span class="label">Search questions</span><input id="search" type="text" placeholder="Search for a topic"></label><label><span class="label">Category</span><select id="librarycat"></select></label><label><span class="label">Show</span><select id="library-filter"><option value="visible">In use</option><option value="hidden">Hidden</option><option value="all">Everything</option></select></label></div>
     <div id="question-list"></div>
   </section>
@@ -319,17 +319,12 @@
   <!-- APP SETTINGS -->
   <section id="preferences" class="panel settings-pane hidden" aria-labelledby="settings-title">
     <h2 id="settings-title">⚙ App settings</h2>
-    <p class="muted">Settings that apply to every activity. Options for one activity are in its <b>Set up your session</b> panel. Saved on this device.</p>
+    <p class="muted">Settings that apply to every activity. Options for one activity, including its audience, are on its Play screen. Saved on this device.</p>
     <div class="setting-group"><h3>Appearance</h3>
       <div class="theme-buttons" role="group" aria-label="Colour theme"><button class="secondary" id="theme-light" type="button">☀ Light</button><button class="secondary" id="theme-dark" type="button">☾ Dark</button><button class="secondary" id="theme-system" type="button">Use device setting</button></div>
     </div>
-    <div class="setting-group"><h3>Audience</h3>
-      <div class="settings">
-        <label><span class="label">Audience type</span><select id="settings-audience-type" data-audience-pref="audienceType"></select></label><label><span class="label">Audience movement</span><select id="settings-audience-motion" data-audience-pref="audienceMotion"><option value="lively">Lively</option><option value="subtle">Subtle</option></select></label><label><span class="label">Audience size</span><select id="audience"><option value="0">No audience</option><option value="6">Small audience</option><option value="15">Large audience</option><option value="15c">Distracted audience</option></select></label>
-      </div>
-      <label class="setting-check"><input id="live-reactions" type="checkbox"><span>Audience reacts to my pauses and flow while I speak</span></label>
-    </div>
     <div class="setting-group"><h3>Practice</h3>
+      <label class="setting-check"><input id="live-reactions" type="checkbox"><span>Audience reacts to my pauses and flow while I speak</span></label>
       <div class="settings"><label><span class="label">Clock direction</span><select id="timer-direction"><option value="down">Count down</option><option value="up">Count up</option></select></label></div>
       <label class="setting-check"><input id="auto-save" type="checkbox"><span>Save every attempt to Progress automatically</span></label>
     </div>
@@ -363,8 +358,9 @@
       <label class="setting-check"><input id="auto-stage" type="checkbox"><span>Open Play screens in the theatre<br><span class="muted tiny">Every activity opens on a stage in front of your audience, with the information board along the bottom. Press <b>⚙ Settings</b> (or Esc) for set-up, structures and full results; the <b>👥 Audience</b> button (same corner) takes you back.</span></span></label>
     </div>
     <div class="setting-group"><h3>VR compatibility</h3>
-      <p class="muted tiny">On a VR headset (for example Meta Quest Browser), open any Play screen and press <b>🥽 Enter VR</b>. You stand on a stage facing a 3D audience, with the topic, clock and timing light in front of you. <b>Trigger</b> does the main action (Start, Finish, Next round) and <b>grip</b> does the second one (New question, Stop). Hand-tracking pinch works as the trigger. On computers and phones, practice uses the 2D audience view instead. VR needs the app to be served over HTTPS (or localhost).</p>
+      <p class="muted tiny">On a VR headset (for example Meta Quest Browser), open any Play screen and press <b>🥽 Enter VR</b>. You stand on a stage facing a 3D audience, with the topic, clock and timing light in front of you. Point at the board and pull the <b>trigger</b> to press its buttons and settings; pointing elsewhere, the trigger does the main action (Start, Finish, Next round) and <b>grip</b> does the second one (New question, Stop). To move the board, point at it and <b>hold grip</b>, move it where you like and let go; it stays there next time. <b>⚙ Settings</b> on the board leaves VR and opens the activity's set-up. Hand-tracking pinch works as the trigger. VR needs the app to be served over HTTPS (or localhost).</p>
       <label class="setting-check"><input id="vr-seated" type="checkbox"><span>I practise seated (lowers the stage view in VR)</span></label>
+      <div class="controls"><button id="vr-board-reset" class="secondary">Reset VR board position</button></div>
       <button id="xr-check" class="secondary">Check headset / WebXR</button><div id="xr-status" class="note" role="status"></div>
     </div>
     <div class="setting-group"><h3>Restore defaults</h3><button id="reset-preferences" class="secondary">Reset app settings</button><p class="muted tiny">Does not delete your practice history.</p></div>
@@ -373,25 +369,25 @@
   <div class="foot" id="foot"></div>
 </div>
 <div id="toast" role="status"></div>
-<script src="js/config.js?v=5.8.0"></script>
-<script src="data/topics.js?v=5.8.0"></script>
-<script src="js/timing.js?v=5.8.0"></script>
-<script src="js/analysis.js?v=5.8.0"></script>
-<script src="js/text.js?v=5.8.0"></script>
-<script src="js/feedback.js?v=5.8.0"></script>
-<script src="js/history.js?v=5.8.0"></script>
-<script src="js/structures.js?v=5.8.0"></script>
-<script src="js/drills-data.js?v=5.8.0"></script>
-<script src="js/usage.js?v=5.8.0"></script>
-<script src="js/custom-topics.js?v=5.8.0"></script>
-<script src="js/libraries.js?v=5.8.0"></script>
-<script src="js/ui.js?v=5.8.0"></script>
-<script src="js/audio.js?v=5.8.0"></script>
-<script src="js/ai.js?v=5.8.0"></script>
-<script src="js/audience.js?v=5.8.0"></script>
-<script src="js/practice.js?v=5.8.0"></script>
-<script src="js/drills.js?v=5.8.0"></script>
-<script src="js/stage.js?v=5.8.0"></script>
-<script src="js/app.js?v=5.8.0"></script>
+<script src="js/config.js?v=5.9.0"></script>
+<script src="data/topics.js?v=5.9.0"></script>
+<script src="js/timing.js?v=5.9.0"></script>
+<script src="js/analysis.js?v=5.9.0"></script>
+<script src="js/text.js?v=5.9.0"></script>
+<script src="js/feedback.js?v=5.9.0"></script>
+<script src="js/history.js?v=5.9.0"></script>
+<script src="js/structures.js?v=5.9.0"></script>
+<script src="js/drills-data.js?v=5.9.0"></script>
+<script src="js/usage.js?v=5.9.0"></script>
+<script src="js/custom-topics.js?v=5.9.0"></script>
+<script src="js/libraries.js?v=5.9.0"></script>
+<script src="js/ui.js?v=5.9.0"></script>
+<script src="js/audio.js?v=5.9.0"></script>
+<script src="js/ai.js?v=5.9.0"></script>
+<script src="js/audience.js?v=5.9.0"></script>
+<script src="js/practice.js?v=5.9.0"></script>
+<script src="js/drills.js?v=5.9.0"></script>
+<script src="js/stage.js?v=5.9.0"></script>
+<script src="js/app.js?v=5.9.0"></script>
 </body>
 </html>
