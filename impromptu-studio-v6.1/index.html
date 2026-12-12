@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Impromptu Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2357ca9c'/%3E%3Cpath d='M16 7a4 4 0 0 0-4 4v5a4 4 0 0 0 8 0v-5a4 4 0 0 0-4-4Zm-7 9a7 7 0 0 0 14 0M16 23v3' stroke='%2308251b' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<script src="js/theme-init.js?v=6.1.0"></script>
+<link rel="stylesheet" href="css/app.css?v=6.1.0">
+</head>
+<body>
+<div class="shell">
+  <div class="header">
+    <div><div class="brand" id="brand" role="link" tabindex="0" title="Back to all activities">Impromptu <span>Studio</span></div><div class="muted tiny" id="tagline"></div></div>
+    <nav class="nav" aria-label="Main">
+      <button data-go="settings" id="nav-settings" class="settings-button" title="App settings" aria-label="App settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
+    </nav>
+  </div>
+
+  <!-- HOME -->
+  <main id="home">
+    <section id="home-progress" class="home-progress" aria-label="Your streak and improvement"></section>
+    <p class="home-intro">Pick an activity. Each one has its own <b>Play</b>, <b>Library</b> and <b>Progress</b>; options are in its <b>Set up your session</b> panel. Not sure? Try <b>Roulette</b>.</p>
+    <div id="home-grid" class="home-grid"></div>
+  </main>
+
+  <!-- AREA BAR (shared by Impromptu Studio, every drill and Roulette) -->
+  <div id="area-bar" class="area-bar hidden">
+    <h2 id="area-title"></h2>
+    <div id="vr-buttons" class="vr-buttons hidden">
+      <button class="primary hidden" id="vr-enter" title="Practise on a 3D stage in your headset">🥽 Enter VR</button>
+    </div>
+    <nav class="area-tabs" id="area-tabs" aria-label="Sections">
+      <button data-area-tab="play">Play</button>
+      <button data-area-tab="library">Library</button>
+      <button data-area-tab="progress">Progress</button>
+    </nav>
+  </div>
+
+  <!-- PRACTICE (Impromptu Studio → Play) -->
+  <main id="practice" class="hidden">
+    <div class="grid">
+      <div>
+        <section class="panel">
+          <h2>Set up your session</h2>
+          <div class="settings">
+            <label><span class="label">Topic category</span><select id="category"></select></label>
+            <label><span class="label">Difficulty</span><select id="difficulty"><option value="All">All levels</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
+            <label><span class="label">Timing signals</span><select id="preset"></select></label>
+            <label><span class="label">Speaking time</span><select id="duration"><option value="30">30 seconds</option><option value="60">1 minute</option><option value="90">90 seconds</option><option value="120" selected>2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option></select></label>
+            <label><span class="label">Question selection</span><select id="selection"><option value="new">Prefer unseen questions</option><option value="any">Fully random</option></select></label>
+            <label><span class="label">Preparation time</span><select id="prep"><option value="0">None</option><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="60">1 minute</option></select></label>
+            <label><span class="label">Rounds</span><select id="practice-rounds"><option value="1">1 round</option><option value="2">2 rounds</option><option value="3">3 rounds</option><option value="5">5 rounds</option><option value="10">10 rounds</option></select></label>
+            <label class="inline-check" style="align-self:end;padding-bottom:12px"><input type="checkbox" id="auto-record"> Record and measure my speech</label>
+          </div>
+          <div class="topic-label">Your topic <span id="topic-number"></span> <span id="round-chip" class="chip round-chip hidden"></span></div>
+          <div id="topic" class="topic">Choose “New question” to begin.</div>
+          <div class="chips"><span id="cat-chip" class="chip">Original practice topics</span><span id="level-chip" class="chip">All levels</span></div>
+          <div class="controls">
+            <button class="secondary" id="new">↻ New question</button>
+            <button class="primary" id="start" disabled>▶ Start</button>
+            <button class="secondary" id="finish" disabled>■ Finish</button>
+          </div>
+          <div class="stage">
+            <div><div id="clock" class="clock" aria-live="off">02:00</div><div id="status" class="status">Ready</div></div>
+            <div class="timing-area">
+              <div id="timer-track" class="timer-track" role="progressbar" aria-label="Session timer progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="timer-fill" class="timer-fill"></div></div>
+              <div id="timing-label" class="timing-label">Ready</div>
+            </div>
+          </div>
+          <div id="live-cue" class="live-cue" aria-live="polite"></div>
+          <div id="live-caption" class="live-caption"></div>
+          <p class="muted tiny">Start runs preparation, then speaking time. With recording on, the microphone listens only during speaking time and measures when you start talking and how long you pause. Audio stays in this browser unless you choose an AI action.</p>
+        </section>
+
+        <section class="panel hidden" id="result-panel">
+          <h2>Your result <span id="attempt-label" class="muted tiny"></span></h2>
+          <div id="finish-verdict" class="chips"></div>
+          <div id="confidence-meter"></div>
+          <div class="metrics">
+            <div class="metric" id="m-first"><strong>—</strong><span>Time to first word</span></div>
+            <div class="metric" id="m-time"><strong>—</strong><span>Speaking time</span></div>
+            <div class="metric" id="m-pauses"><strong>—</strong><span>Pauses of 2s+</span></div>
+            <div class="metric" id="m-longest"><strong>—</strong><span>Longest pause</span></div>
+            <div class="metric" id="m-wpm"><strong>—</strong><span>Words per minute</span></div>
+            <div class="metric" id="m-fillers"><strong>—</strong><span>Filler words</span></div>
+          </div>
+          <p class="note" id="metrics-note">Timing figures are estimated from microphone loudness, so background noise can affect them.</p>
+          <audio id="playback" controls class="hidden"></audio>
+          <a id="save-audio" class="hidden tiny" download>Download audio recording</a>
+          <label class="label" style="margin-top:16px" for="transcript">Transcript / notes (editable)</label>
+          <textarea id="transcript" class="transcript" placeholder="Live captions appear here if your browser supports them. You can also transcribe the recording with AI, or type notes."></textarea>
+          <div class="controls">
+            <button class="secondary" id="transcribe-audio" disabled>Transcribe with AI</button>
+            <button class="secondary" id="ai-feedback" disabled>Get AI coaching</button>
+            <button class="secondary" id="rewrite" disabled>Show a better version</button>
+            <button class="secondary" id="save" title="Save this attempt to Progress">Save</button>
+            <button class="primary hidden" id="next-round">Next round →</button>
+            <button class="primary" id="retry">↺ Try again</button>
+            <button class="secondary" id="new2">Next question</button>
+          </div>
+          <div id="feedback-output" class="info"></div>
+          <div id="ai-feedback-output" class="info hidden" aria-live="polite"></div>
+          <div id="rewrite-output" class="info hidden" aria-live="polite"></div>
+          <div id="session-summary" class="info hidden" aria-live="polite"></div>
+          <div id="compare" class="hidden"><h3 style="font-size:15px;margin:18px 0 0">Attempts compared</h3><div id="compare-table"></div></div>
+        </section>
+      </div>
+
+      <aside>
+        <section class="panel">
+          <h2>Virtual audience</h2>
+          <div id="audience-view" class="audience" aria-hidden="true"></div>
+          <div id="audience-caption" class="muted tiny"></div>
+          <div id="react-message" aria-live="polite"></div>
+          <div class="audience-pickers">
+            <label><span class="label">Audience</span><select id="imp-audience-type" data-audience-pref="type"></select></label>
+            <label><span class="label">Size</span><select id="imp-audience-size" data-audience-pref="size"><option value="0">No audience</option><option value="small">Small</option><option value="medium">Medium</option><option value="wide">Wide</option><option value="surround">Surround (VR)</option></select></label>
+            <label><span class="label">Movement</span><select id="imp-audience-motion" data-audience-pref="motion"><option value="lively">Lively</option><option value="subtle">Subtle</option><option value="distracted">Distracted</option></select></label>
+          </div>
+          <p class="muted tiny">With recording on, the audience reacts to what you actually do: listeners drift when you pause for a long time and nod when you keep going. This is a simple simulation, not real people.</p>
+        </section>
+        <section class="panel">
+          <h2>Response structures &amp; examples</h2>
+          <label class="label" for="structure">Choose a structure</label>
+          <select id="structure"><option value="prep">PREP — Point, Reason, Example, Point</option><option value="past">Past · Present · Future</option><option value="star">STAR — Situation, Task, Action, Result</option><option value="psb">Problem · Solution · Benefit</option><option value="verdict">Both sides · Verdict</option><option value="three">Rule of three</option><option value="story">Story — Beginning, Middle, End</option></select>
+          <div id="structure-guide" class="info"></div>
+          <details id="model-details"><summary>Reveal an example response</summary>
+            <div id="model" class="info"></div>
+            <div class="controls"><button id="ai-example" class="secondary" disabled>Generate a tailored AI example</button></div>
+            <div id="example-ai-result" class="info hidden"></div>
+            <p class="muted tiny">Reveal examples after your own attempt.</p>
+          </details>
+          <details><summary>Stuck? Rescue openers</summary>
+            <div class="info">Try: <b>“My first thought is…”</b>, then <b>“The reason I say that is…”</b>, give a personal example, and finish with <b>“So ultimately…”</b></div>
+          </details>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <!-- DRILL AREAS (one set of screens reused by every drill and by Roulette) -->
+  <main id="drill-play" class="hidden">
+    <div class="grid">
+      <div>
+        <section class="panel">
+          <div id="drill-intro-view">
+            <h2>Set up your session</h2>
+            <div id="roulette-modes" class="mode-chips left hidden" role="radiogroup" aria-label="Roulette mode">
+              <button type="button" class="choice" role="radio" data-mode="session"><b>Roulette session</b><small>a new drill every round</small></button>
+              <button type="button" class="choice" role="radio" data-mode="once"><b>Spin once</b><small>land on one drill, then play it</small></button>
+            </div>
+            <div id="drill-setup-form" class="settings"></div>
+            <p class="muted tiny" id="drill-intro-settings"></p>
+            <div class="more-options" id="drill-more"><div class="label more-title">More options</div>
+              <div id="drill-settings-form" class="settings"></div>
+              <p class="note" id="drill-settings-note"></p>
+              <div class="controls"><button class="secondary" id="drill-settings-reset">Restore this drill's defaults</button></div>
+            </div>
+            <div class="topic-label">How it works <span class="chip" id="drill-intro-skill"></span></div>
+            <p class="drill-summary" id="drill-intro-summary"></p>
+            <ol class="list how-list" id="drill-intro-how"></ol>
+            <div id="roulette-wheel" class="wheel hidden" aria-live="polite"></div>
+            <div class="controls"><button class="primary big" id="drill-start">▶ Play</button></div>
+            <div id="roulette-landed" class="hidden"></div>
+          </div>
+          <div id="drill-run-view" class="hidden">
+            <div class="muted tiny"><span id="drill-name"></span> · <span id="drill-round-label"></span></div>
+            <div class="topic-label" id="drill-stage-title"></div>
+            <div class="topic" id="drill-prompt"></div>
+            <div class="drill-extra" id="drill-extra"></div>
+            <div class="stage">
+              <div><div class="clock" id="drill-clock" aria-live="off">00:00</div><div class="status" id="drill-status"></div></div>
+              <div class="timing-area">
+                <div id="drill-track" class="timer-track" role="progressbar" aria-label="Round timer progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="timer-fill" id="drill-fill"></div></div>
+                <div id="drill-timing-label" class="timing-label"></div>
+              </div>
+            </div>
+            <div id="drill-cue" class="live-cue" aria-live="polite"></div>
+            <div class="buzz" id="drill-buzz" aria-live="assertive"></div>
+            <div class="live-caption" id="drill-caption"></div>
+            <div class="controls"><button class="primary hidden" id="drill-done">✓ Done speaking</button><button class="secondary" id="drill-stop">■ Stop</button></div>
+          </div>
+          <div id="drill-between-view" class="drill-run hidden" aria-live="polite">
+            <div class="muted tiny" id="between-label"></div>
+            <div class="points" id="between-points"></div>
+            <div class="muted tiny">points this round</div>
+            <h3 id="between-headline"></h3>
+            <div id="between-next" class="between-next"></div>
+            <div class="controls" style="justify-content:center"><button class="primary" id="between-go">Start next round</button><button class="secondary" id="between-end">End session</button></div>
+          </div>
+          <div id="drill-result-view" class="drill-run hidden">
+            <div class="muted tiny" id="drill-result-name"></div>
+            <div class="points" id="drill-points"></div>
+            <div class="muted tiny" id="drill-points-label">game points</div>
+            <h3 id="drill-headline"></h3>
+            <div id="drill-rounds-table"></div>
+            <ul class="list" id="drill-details" style="text-align:left;display:inline-block"></ul>
+            <div id="drill-confidence" class="muted"></div>
+            <div id="drill-review" class="drill-review hidden">
+              <h3>Review your answers</h3>
+              <p class="muted tiny">Every answer has its own recording, grades and Speaking confidence. Pick one to review, transcribe or get AI feedback on it.</p>
+              <label class="review-pick"><span class="label">Answer</span><select id="drill-review-pick"></select></label>
+              <p class="review-prompt" id="drill-review-prompt"></p>
+              <div id="drill-review-meter"></div>
+              <div class="metrics" id="drill-review-metrics"></div>
+              <audio id="drill-playback" controls class="hidden"></audio>
+              <a id="drill-save-audio" class="hidden tiny" download>Download audio recording</a>
+              <label class="label" for="drill-review-transcript">What you said</label>
+              <textarea id="drill-review-transcript" class="transcript" placeholder="Live captions appear here if your browser supports them. You can also transcribe the recording with AI, or type what you said."></textarea>
+              <div class="controls">
+                <button class="secondary" id="drill-transcribe" disabled>Transcribe with AI</button>
+                <button class="secondary" id="drill-coach" disabled>Get AI coaching</button>
+                <button class="secondary" id="drill-rewrite" disabled>Show a better version</button>
+                <button class="secondary" id="drill-example" disabled>Show an AI example</button>
+              </div>
+              <div id="drill-coach-output" class="info hidden" aria-live="polite"></div>
+              <div id="drill-rewrite-output" class="info hidden" aria-live="polite"></div>
+              <div id="drill-example-output" class="info hidden" aria-live="polite"></div>
+            </div>
+            <div id="drill-transcript-wrap" class="hidden" style="text-align:left">
+              <label class="label" for="drill-transcript">What you said in the last round (edit or type, then re-score)</label>
+              <textarea id="drill-transcript" class="transcript"></textarea>
+              <div class="controls"><button class="secondary" id="drill-rescore">Re-score</button></div>
+            </div>
+            <div class="controls" style="justify-content:center"><button class="primary" id="drill-again">Play again</button><button class="secondary" id="drill-back">Back to start</button></div>
+          </div>
+        </section>
+      </div>
+      <aside>
+        <section class="panel">
+          <h2>Virtual audience</h2>
+          <div id="drill-audience-view" class="audience" aria-hidden="true"></div>
+          <div id="drill-audience-caption" class="muted tiny"></div>
+          <div id="drill-react-message" aria-live="polite"></div>
+          <label class="audience-picker"><span class="label">Audience</span><select id="drill-audience-type" data-audience-pref="type"></select></label>
+          <label class="audience-picker"><span class="label">Movement</span><select id="drill-audience-motion" data-audience-pref="motion"><option value="lively">Lively</option><option value="subtle">Subtle</option><option value="distracted">Distracted</option></select></label>
+          <label class="audience-picker"><span class="label">Size</span><select id="drill-audience-select" data-audience-pref="size"><option value="0">No audience</option><option value="small">Small</option><option value="medium">Medium</option><option value="wide">Wide</option><option value="surround">Surround (VR)</option></select></label>
+          <p class="muted tiny">The audience reacts to what you actually do: listeners drift when you pause for a long time and nod when you keep going. This is a simple simulation, not real people.</p>
+        </section>
+        <section class="panel">
+          <h2>Response structures &amp; examples</h2>
+          <label class="label" for="drill-structure">Choose a structure</label>
+          <select id="drill-structure"></select>
+          <div id="drill-structure-guide" class="info"></div>
+          <details id="drill-model-details"><summary>Reveal an example response</summary>
+            <div id="drill-model" class="info"></div>
+          </details>
+          <details id="drill-tips-details" open><summary id="drill-tips-title">Useful phrases</summary>
+            <ul id="drill-tips" class="list info"></ul>
+          </details>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <section id="drill-library" class="panel hidden">
+    <h2 id="drill-library-title">Library</h2>
+    <p class="muted tiny" id="drill-library-intro"></p>
+    <div id="drill-library-tabs" class="mode-chips small" role="tablist"></div>
+    <div class="theme-row" id="drill-library-add-row">
+      <input id="drill-library-add" type="text" maxlength="160" autocomplete="off">
+      <button class="secondary" id="drill-library-add-btn">Add</button>
+    </div>
+    <div class="theme-gen" id="drill-theme-row">
+      <label class="label" for="drill-theme-input" id="drill-theme-label">Add from a theme (AI)</label>
+      <div class="theme-row">
+        <input id="drill-theme-input" type="text" maxlength="80" placeholder="e.g. job interviews, travel, the ocean" autocomplete="off">
+        <select id="drill-theme-count" aria-label="How many to add"><option value="5">5</option><option value="8" selected>8</option><option value="12">12</option></select>
+        <button class="secondary" id="drill-theme-generate" disabled>Generate</button>
+      </div>
+      <div class="note" id="drill-theme-status"></div>
+    </div>
+    <div class="settings" style="margin-top:10px">
+      <label><span class="label">Search</span><input id="drill-library-search" type="text" placeholder="Search"></label>
+      <label><span class="label">Show</span><select id="drill-library-filter"><option value="visible">In use</option><option value="mine">Added by me</option><option value="hidden">Hidden</option><option value="all">Everything</option></select></label>
+    </div>
+    <div id="drill-library-counts" class="note"></div>
+    <div id="drill-library-list"></div>
+  </section>
+
+  <section id="drill-progress" class="panel hidden">
+    <h2 id="drill-progress-title">Progress</h2>
+    <div id="drill-progress-insights" class="info"></div>
+    <div id="drill-progress-list"></div>
+  </section>
+
+
+  <!-- LIBRARY -->
+  <section id="library" class="panel hidden">
+    <h2>Question library — <span id="librarycount"></span> questions</h2>
+    <div class="theme-row" style="margin-bottom:12px">
+      <input id="own-question" type="text" maxlength="160" placeholder="Add your own question" autocomplete="off" aria-label="Add your own question">
+      <button class="secondary" id="own-question-add">Add question</button>
+    </div>
+    <div class="theme-gen">
+      <label class="label" for="theme-input">Add topics from a theme (AI)</label>
+      <div class="theme-row">
+        <input id="theme-input" type="text" maxlength="80" placeholder="e.g. job interviews, travel, leadership" autocomplete="off">
+        <select id="theme-level" aria-label="Difficulty of generated topics"><option value="Mixed">Mixed levels</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select>
+        <button class="secondary" id="theme-generate" disabled>Generate 8 topics</button>
+      </div>
+      <div class="note" id="theme-status">New topics are saved in this browser as their own deck under Topic category.</div>
+    </div>
+    <div class="setting-group" style="margin:6px 0 14px"><h3 style="font-size:15px">Your topic decks</h3><p class="muted tiny">Decks you generated from a theme. They are saved in this browser only.</p><div id="deck-list"></div></div>
+    <div class="settings"><label><span class="label">Search questions</span><input id="search" type="text" placeholder="Search for a topic"></label><label><span class="label">Category</span><select id="librarycat"></select></label><label><span class="label">Show</span><select id="library-filter"><option value="visible">In use</option><option value="hidden">Hidden</option><option value="all">Everything</option></select></label></div>
+    <div id="question-list"></div>
+  </section>
+
+  <!-- PROGRESS -->
+  <section id="history" class="panel hidden">
+    <h2>Impromptu progress</h2>
+    <div id="progress-insights" class="info"></div>
+    <div id="history-list"></div>
+    <div class="controls"><button class="secondary" id="export">Export history (JSON)</button><button class="secondary" id="clear">Clear history</button></div>
+    <p class="muted tiny">History is stored in this browser only. Audio is never saved in history. Clearing browser data removes it.</p>
+  </section>
+
+  <!-- APP SETTINGS -->
+  <section id="preferences" class="panel settings-pane hidden" aria-labelledby="settings-title">
+    <div class="settings-head"><h2 id="settings-title">⚙ App settings</h2><button class="secondary" id="settings-close" aria-label="Close settings">✕ Close</button></div>
+    <p class="muted">Settings that apply to every activity. Options for one activity, including its audience, are on its Play screen. Saved on this device.</p>
+    <div class="setting-group"><h3>Appearance</h3>
+      <div class="theme-buttons" role="group" aria-label="Colour theme"><button class="secondary" id="theme-light" type="button">☀ Light</button><button class="secondary" id="theme-dark" type="button">☾ Dark</button><button class="secondary" id="theme-system" type="button">Use device setting</button></div>
+    </div>
+    <div class="setting-group"><h3>Practice</h3>
+      <label class="setting-check"><input id="live-reactions" type="checkbox"><span>Audience reacts to my pauses and flow while I speak</span></label>
+      <div class="settings"><label><span class="label">Clock direction</span><select id="timer-direction"><option value="down">Count down</option><option value="up">Count up</option></select></label></div>
+      <label class="setting-check"><input id="auto-save" type="checkbox"><span>Save every attempt to Progress automatically</span></label>
+    </div>
+    <div class="setting-group"><h3>Sound</h3>
+      <label class="setting-check"><input id="sound" type="checkbox"><span>Play sounds (drill buzzer and start beep)</span></label>
+    </div>
+    <div class="setting-group"><h3>Speech recognition</h3>
+      <label class="setting-check"><input id="browser-speech" type="checkbox"><span>Live captions using the browser's speech recognition<br><span class="muted tiny">Support varies. Some browsers send audio to their own speech service. Captions often leave out filler sounds.</span></span></label>
+    </div>
+    <div class="setting-group"><h3>AI features and privacy</h3>
+      <div class="api-panel"><div id="api-status" class="note" aria-live="polite">Checking optional AI service…</div></div>
+      <p class="muted tiny">Offline practice and drills work without AI. Audio and transcripts are sent only when you press an AI button, or turn on automatic coaching below.</p>
+      <label class="setting-check"><input id="auto-ai" type="checkbox"><span>After each attempt, automatically transcribe and get AI coaching<br><span class="muted tiny">Sends that attempt's audio and transcript to the AI service. Off by default.</span></span></label>
+      <h3 style="margin-top:22px">Use my own AI account</h3>
+      <p class="muted tiny">Add your own OpenAI API key so AI features run on your account and are billed by OpenAI to you. The key is kept in this browser and sent only to this app's server with each AI request; the server does not store or log it. Create a key, and set a spending limit, in your OpenAI account. Never share your key with anyone.</p>
+      <div class="theme-row">
+        <input id="own-key" type="password" placeholder="sk-…" autocomplete="off" spellcheck="false" aria-label="Your OpenAI API key">
+        <button class="secondary" id="own-key-save">Check and save</button>
+        <button class="secondary" id="own-key-remove">Remove</button>
+      </div>
+      <label class="setting-check"><input id="own-key-remember" type="checkbox"><span>Remember on this device<br><span class="muted tiny">Off: the key is forgotten when you close this tab. Only turn this on for a device that is yours alone.</span></span></label>
+      <div id="own-key-status" class="note" role="status"></div>
+      <h3 style="margin-top:22px">Your AI usage</h3>
+      <div id="usage-panel" class="info"></div>
+      <div class="settings" style="margin-top:12px">
+        <label><span class="label">Monthly limit on AI requests</span><select id="ai-limit"><option value="0">No limit</option><option value="25">25 requests</option><option value="50">50 requests</option><option value="100">100 requests</option><option value="250">250 requests</option><option value="500">500 requests</option></select></label>
+      </div>
+      <div class="controls"><a id="usage-dashboard" target="_blank" rel="noopener noreferrer">Open your provider's usage dashboard ↗</a><button class="secondary" id="usage-reset">Reset usage counter</button></div>
+    </div>
+    <div class="setting-group"><h3>Theatre view</h3>
+      <label class="setting-check"><input id="auto-stage" type="checkbox"><span>Open Play screens in the theatre<br><span class="muted tiny">Every activity opens on a stage in front of your audience, with the information board along the bottom. Press <b>⚙ Settings</b> (or Esc) for set-up, structures and full results; the <b>👥 Audience</b> button (same corner) takes you back.</span></span></label>
+    </div>
+    <div class="setting-group"><h3>VR compatibility</h3>
+      <p class="muted tiny">On a VR headset (for example Meta Quest Browser), open any Play screen and press <b>🥽 Enter VR</b>. You stand on a stage facing a 3D audience, with the topic, clock and timing light in front of you. Point at the board and pull the <b>trigger</b> to press its buttons and settings; pointing elsewhere, the trigger does the main action (Start, Finish, Next round) and <b>grip</b> does the second one (New question, Stop). To move the board, point at it and <b>hold grip</b>, move it where you like and let go; it stays there next time. <b>⚙ Settings</b> on the board leaves VR and opens the activity's set-up. Hand-tracking pinch works as the trigger. VR needs the app to be served over HTTPS (or localhost).</p>
+      <label class="setting-check"><input id="vr-seated" type="checkbox"><span>I practise seated (lowers the stage view in VR)</span></label>
+      <div class="controls"><button id="vr-board-reset" class="secondary">Reset VR board position</button></div>
+      <button id="xr-check" class="secondary">Check headset / WebXR</button><div id="xr-status" class="note" role="status"></div>
+    </div>
+    <div class="setting-group"><h3>Restore defaults</h3><button id="reset-preferences" class="secondary">Reset app settings</button><p class="muted tiny">Does not delete your practice history.</p></div>
+  </section>
+
+  <div class="foot" id="foot"></div>
+</div>
+<div id="toast" role="status"></div>
+<script src="js/config.js?v=6.1.0"></script>
+<script src="data/topics.js?v=6.1.0"></script>
+<script src="js/timing.js?v=6.1.0"></script>
+<script src="js/analysis.js?v=6.1.0"></script>
+<script src="js/text.js?v=6.1.0"></script>
+<script src="js/feedback.js?v=6.1.0"></script>
+<script src="js/history.js?v=6.1.0"></script>
+<script src="js/structures.js?v=6.1.0"></script>
+<script src="js/drills-data.js?v=6.1.0"></script>
+<script src="js/usage.js?v=6.1.0"></script>
+<script src="js/custom-topics.js?v=6.1.0"></script>
+<script src="js/libraries.js?v=6.1.0"></script>
+<script src="js/ui.js?v=6.1.0"></script>
+<script src="js/audio.js?v=6.1.0"></script>
+<script src="js/ai.js?v=6.1.0"></script>
+<script src="js/audience.js?v=6.1.0"></script>
+<script src="js/practice.js?v=6.1.0"></script>
+<script src="js/drills.js?v=6.1.0"></script>
+<script src="js/stage.js?v=6.1.0"></script>
+<script src="js/app.js?v=6.1.0"></script>
+</body>
+</html>
