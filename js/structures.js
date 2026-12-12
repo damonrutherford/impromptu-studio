@@ -160,6 +160,25 @@
       }
     },
     {
+      id: 'pitch', name: 'Mystery Pitch: the five-step sell', chip: 'Hook · Describe · Dramatise · Problem · Ask',
+      when: 'For Mystery Pitch: sell any object in a minute. The tips light up in this order while you speak.',
+      steps: [['Catchy opener', 'Grab attention: a bold question, a big claim or a dramatic “Stop everything!”'],
+        ['Describe it with fun words', 'Make it sound luxurious: “this stapler offers a sleek, metallic, ergonomic grip”.'],
+        ['Dramatise the function', 'Describe what it does in an outrageously life-changing way.'],
+        ['The problem it solves', 'Name a problem in the listener’s life, and show how this fixes it.'],
+        ['Call to action', 'End by telling them what to do: “Grab yours today, while stocks last!”']],
+      example: {
+        question: 'Sell me a stapler.',
+        parts: [
+          ['Catchy opener', 'Are you tired of loose papers ruining your life? Stop everything.'],
+          ['Describe it with fun words', 'Feast your eyes on the Stapler 3000: a sleek, metallic, ergonomic masterpiece that fits your hand like it was made for you.'],
+          ['Dramatise the function', 'With one satisfying click, it binds your documents with the strength of a thousand handshakes.'],
+          ['The problem it solves', 'No more lost pages, no more shuffling, no more panic five minutes before the meeting.'],
+          ['Call to action', 'Order yours today, and the next pages you staple could change your career.']
+        ]
+      }
+    },
+    {
       id: 'flip', name: 'Claim · Reason · Example — then switch', chip: 'Claim · Reason · Example',
       when: 'Use the same three steps for each side in Flip Side, so switching feels automatic.',
       steps: [['Claim', 'State the position in one sentence.'], ['Reason', 'Give the strongest reason for it.'], ['Example', 'Make it concrete with one example.'], ['Switch', 'Signal the change, then repeat the three steps for the other side.']],
@@ -185,6 +204,7 @@
     noHesitation: { structures: ['keepgoing', 'three', 'past'], tipsTitle: 'Keep-going phrases', tips: ['“And another thing…”', '“What is more…”', '“For example…”', '“Which reminds me…”', '“The reason that matters is…”', 'If you stall, describe a detail: a place, a person, a sound.'] },
     threeWords: { structures: ['wordchain', 'story'], tipsTitle: 'Story linking phrases', tips: ['“It all started when…”', '“Then, out of nowhere…”', '“That is when I noticed…”', '“In the end…”', 'Use every word in the first half, so you are not racing at the end.'] },
     bridge: { structures: ['abc', 'prep'], tipsTitle: 'Bridging phrases', tips: ['“What really matters here is…”', '“That connects to something bigger…”', '“The bigger point is…”', '“Which brings me to…”', 'Keep the answer short: the message is the goal.'] },
+    mysteryPitch: { structures: ['pitch', 'psb'], tipsTitle: 'Pitch power phrases', tips: ['“Stop everything. This changes everything.”', '“Feast your eyes on…”', '“Never again will you…”', '“Imagine a world where…”', '“Grab yours today, while stocks last!”', 'Go big: the more outrageous the claim, the more fun it is.'] },
     flipSide: { structures: ['flip', 'verdict'], tipsTitle: 'Switching phrases', tips: ['“Now let me argue the opposite.”', '“To be fair to the other side…”', '“The strongest argument against is…”', '“On the other hand…”', 'Argue each side as if you believe it.'] },
     quickImpromptu: { structures: ['prep', 'past', 'star', 'psb', 'verdict', 'three', 'story'], tipsTitle: 'Stuck? Rescue openers', tips: ['“My first thought is…”', '“The reason I say that is…”', 'Give a personal example.', 'Finish with “So ultimately…”'] },
     roulette: { structures: ['opener', 'prep', 'keepgoing', 'wordchain', 'abc', 'flip'], tipsTitle: 'For any drill', tips: GENERAL_TIPS }

@@ -5,6 +5,8 @@
 (function (root) {
   const App = (root.App = root.App || {});
 
+  // Everyday items for Mystery Pitch (emoji first: shown big when the item is revealed)
+  const PITCH_ITEMS = ["🖇️ a stapler", "🥄 a teaspoon", "🧦 a single sock", "📎 a paperclip", "🪥 a toothbrush", "☂️ an umbrella", "🔦 a torch", "🧽 a kitchen sponge", "🪣 a bucket", "🧲 a fridge magnet", "🖊️ a ballpoint pen", "📏 a ruler", "🥤 a drinking straw", "🧻 a roll of toilet paper", "🪑 a plastic chair", "🕯️ a candle", "🧴 a bottle of hand cream", "🔑 a key ring", "🧸 a teddy bear", "🥚 an egg cup", "🧹 a broom", "🪞 a hand mirror", "⏰ an alarm clock", "🧤 a pair of oven gloves", "🍳 a frying pan", "🧺 a laundry basket", "🪴 a pot plant", "🎈 a balloon", "🧷 a safety pin", "🔋 a AA battery", "📦 a cardboard box", "🧀 a cheese grater", "🥢 a pair of chopsticks", "🧊 an ice-cube tray", "🪒 a shoehorn", "🖍️ a crayon", "📓 a notebook", "🎒 a backpack", "🧢 a baseball cap", "🕶️ a pair of sunglasses", "🪁 a kite", "🧯 a fire extinguisher", "🪤 a mousetrap", "🛁 a rubber duck", "🍌 a banana", "🥫 a tin opener", "🧃 a juice box", "🪀 a yo-yo", "🎲 a single die", "🧩 a jigsaw puzzle piece", "🪫 a phone charger cable", "🧼 a bar of soap", "🍽️ a dinner plate", "🪢 a ball of string", "🖼️ a picture frame", "🛎️ a desk bell", "🧮 an abacus", "🥾 a hiking boot", "🌂 a paper cocktail umbrella", "🧂 a salt shaker"];
   const STORY_WORDS = ['umbrella', 'volcano', 'bicycle', 'lighthouse', 'sandwich', 'passport', 'violin', 'penguin', 'ladder', 'mirror',
     'thunderstorm', 'library', 'kettle', 'compass', 'garden', 'rocket', 'museum', 'puzzle', 'island', 'candle', 'balloon', 'train',
     'dragon', 'cookie', 'telescope', 'river', 'wallet', 'guitar', 'snowman', 'treasure', 'elevator', 'pillow', 'castle', 'feather',
@@ -168,6 +170,45 @@
       }
     },
 
+    mysteryPitch: {
+      id: 'mysteryPitch', name: 'Mystery Pitch', skill: 'Persuasion on the spot',
+      summary: 'Sell a random everyday item in a minute. You only find out what it is when the clock starts.',
+      how: ['Press Start: a mystery item is revealed and the clock starts at once (unless you set preparation time).',
+        'Sell it! The five pitch tips light up in turn: catchy opener, fun description, outrageously dramatic function, the problem it solves, and a call to action.',
+        'Scored on using your time, starting fast and (with live captions or a typed transcript) naming the item, vivid words and finishing with a call to action.'],
+      collections: [{ id: 'items', label: 'Mystery items', noun: 'item', base: () => PITCH_ITEMS.map((t) => ({ text: t })) }],
+      params: [
+        { id: 'prep', setup: true, label: 'Preparation', options: secs(0, 5, 10), default: 0 },
+        { id: 'seconds', setup: true, label: 'Pitch length', options: [[30, '30 seconds'], [60, '1 minute'], [90, '90 seconds']], default: 60 },
+        { id: 'tips', label: 'Pitch tips light up as you go', options: [['on', 'On'], ['off', 'Off']], default: 'on' },
+        roundsParam
+      ],
+      perRound: (p) => `${p.seconds === 60 ? '1-minute' : p.seconds + 's'} pitch` + (p.prep ? `, ${p.prep}s to prepare` : ', no preparation'),
+      live: () => ({}),
+      build(ctx) {
+        const it = pick(ctx.pool('items'), 1, ctx.rng)[0];
+        return [{ title: 'Sell this!', prompt: `Sell me ${it.text}`, item: it.text, mystery: true, pitchTips: ctx.params.tips === 'on', prepSec: ctx.params.prep, speakSec: ctx.params.seconds, canFinishEarly: true }];
+      },
+      score(stages, textApi, p) {
+        const s = stages[0], t = (s.transcript || '').toLowerCase(), total = (p && p.seconds) || s.speakSec || 60;
+        const spoke = Math.min(1, (s.elapsedMs || 0) / 1000 / total);
+        const name = s.item.replace(/^[^a-z]*(an? |a pair of |a single |a roll of |a bottle of |a ball of )?/i, '').toLowerCase().split(' ').filter((w) => w.length > 2).pop() || '';
+        const named = !!t && !!name && t.includes(name);
+        const VIVID = ['sleek', 'stunning', 'incredible', 'revolutionary', 'life-changing', 'life changing', 'ultimate', 'amazing', 'luxurious', 'ergonomic', 'gorgeous', 'unbelievable', 'magnificent', 'genius', 'game-changer', 'game changer', 'miracle', 'magical', 'premium', 'dazzling', 'extraordinary', 'state-of-the-art', 'never again', 'imagine'];
+        const vivid = VIVID.filter((w) => t.includes(w)).length;
+        const cta = /\b(buy|order|get yours|grab|call now|today only|don'?t miss|sign up|pick (one|it) up|limited|act now|while stocks last)\b/.test(t);
+        const hasText = t.split(/\s+/).filter(Boolean).length >= 8;
+        const points = clamp(spoke * 45 + latencyPoints(s.audio.firstSpeechMs) * (hasText ? 0.2 : 0.55) + (hasText ? (named ? 10 : 0) + Math.min(3, vivid) * 5 + (cta ? 10 : 0) : 0));
+        return {
+          points, latencyMs: s.audio.firstSpeechMs,
+          headline: hasText ? (cta ? `Sold! You closed with a call to action${vivid ? ` and ${vivid} vivid word${vivid === 1 ? '' : 's'}` : ''}.` : 'Good pitch: finish with a call to action next time (“Grab yours today!”).') : `You pitched for ${Math.round(spoke * 100)}% of the time`,
+          details: [`Item: ${s.item}`, `Time used: ${Math.round((s.elapsedMs || 0) / 1000)}s of ${total}s`,
+            s.audio.firstSpeechMs != null ? `Time to first word: ${s1(s.audio.firstSpeechMs)}` : 'No speech detected.',
+            hasText ? `Named the item: ${named ? 'yes' : 'not heard'} · vivid words: ${vivid} · call to action: ${cta ? 'yes' : 'not heard'}` : 'Turn on live captions (or type what you said) to check your opener, vivid words and call to action.']
+        };
+      }
+    },
+
     flipSide: {
       id: 'flipSide', name: 'Flip Side', skill: 'Flexible thinking',
       summary: 'Argue for a position, then argue against it.',
@@ -279,6 +320,6 @@
   }
 
   const drillDef = (id) => drills[id] || extras[id];
-  App.drills = { drills, list: Object.values(drills), extras, drillDef, rouletteCandidates: [...Object.values(drills), ...Object.values(extras)], roulette, pick, STORY_WORDS, KEY_MESSAGES, latencyPoints, resolveParams, sessionSummary, rouletteOrder, levelFilter };
+  App.drills = { drills, list: Object.values(drills), extras, drillDef, rouletteCandidates: [...Object.values(drills), ...Object.values(extras)], roulette, pick, STORY_WORDS, PITCH_ITEMS, KEY_MESSAGES, latencyPoints, resolveParams, sessionSummary, rouletteOrder, levelFilter };
   if (typeof module !== 'undefined') module.exports = App.drills;
 })(typeof window !== 'undefined' ? window : globalThis);

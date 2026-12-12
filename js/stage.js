@@ -35,14 +35,27 @@
   }
 
   /* ---------- The board model ---------- */
+  /** A plinth button: el is the page button it presses, or a function to run. */
   function act(id, label, el, enabled, colour) {
     const [bg, ink] = COLOURS[colour] || COLOURS.plain;
-    return { id, label, el, enabled: !!(enabled && el), bg, ink };
+    const run = typeof el === 'function' ? el : null;
+    return { id, label, el: run ? null : el, run, enabled: !!(enabled && (el || run)), bg, ink };
   }
+  const settingsAct = () => act('settings', '⚙  Settings', () => press('settings'), true, 'plain');
+  /* Preparation comes before speaking time on the plinth */
+  function prepFirst(cells) {
+    const p = cells.findIndex((c) => c.id === 'prep'), sp = cells.findIndex((c) => ['seconds', 'duration'].includes(c.id));
+    if (p > sp && sp >= 0) cells.splice(sp, 0, cells.splice(p, 1)[0]);
+    return cells;
+  }
+  const DESCRIPTIONS = {
+    impromptu: 'Answer a surprise question with a clear structure. Press New question to see one, or Start when you are ready.',
+    roulette: 'Each round spins to a random activity. Press Start to spin!'
+  };
   function cellFromSelect(sel, label, enabled) {
     if (!sel || !sel.options.length) return null;
     const opt = sel.options[sel.selectedIndex] || sel.options[0];
-    const tidy = (t) => t.replace(/\s+audience$/i, '').trim();
+    const tidy = (t) => (/^no audience$/i.test(t.trim()) ? 'No audience' : t.replace(/\s+audience$/i, '').trim());
     const choose = (i) => { sel.selectedIndex = i; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); };
     const n = sel.options.length;
     return { id: sel.id || sel.dataset.setup || label, label, value: tidy(opt.text), enabled: enabled && !sel.disabled,
@@ -56,16 +69,23 @@
     return [status, label && label !== status ? label : ''].filter(Boolean).join(' · ');
   }
 
+  /*
+   * One plinth for every activity: ⌂ + title; the prompt; clock and lights (shown from the start); the settings cells;
+   * and three buttons in the same order everywhere: [New question / secondary] [Start ⇄ Stop] [⚙ Settings].
+   * Before you start, coming from Home shows the activity's description; coming from its set-up page, or after
+   * New question, shows the first question.
+   */
+  let showQuestion = false;
   function model() {
     const m = { kind: playScreen(), title: '', chips: [], prompt: '', extra: '', big: '', clock: '', signal: 'idle', status: '', cue: '', buzz: '',
-      settings: [], actions: [], primary: null, secondary: null, audienceEl: null, running: false };
+      settings: [], actions: [], primary: null, secondary: null, audienceEl: null, running: false, home: true };
     if (!m.kind) { m.title = 'Impromptu Studio'; m.prompt = 'Open an activity to practise.'; return m; }
     if (m.kind === 'impromptu') {
-      m.audienceEl = $('audience-view'); m.title = 'Impromptu Studio';
+      m.audienceEl = $('audience-view'); m.title = '🎤 Impromptu Studio';
       m.running = usable($('finish'));
       const result = visible($('result-panel')) && !m.running;
-      m.chips = [txt('cat-chip'), txt('level-chip'), visible($('round-chip')) ? txt('round-chip') : ''].filter(Boolean);
-      m.prompt = txt('topic');
+      m.chips = visible($('round-chip')) ? [txt('round-chip')] : [];
+      m.prompt = m.running || result || showQuestion ? txt('topic') : DESCRIPTIONS.impromptu;
       m.clock = txt('clock');
       m.signal = m.running ? signalFrom($('timer-fill')) : 'idle';
       m.status = statusLine(txt('status'), txt('timing-label')) || SIGNAL_TEXT[m.signal];
@@ -76,49 +96,56 @@
         m.extra = (conf ? `Confidence ${conf}/100 · ` : '') + `First word ${v('m-first')} · Pauses ${v('m-pauses')} · Time ${v('m-time')}`;
         m.cue = 'Recording, grades and AI feedback: ⚙ Settings';
       }
-      m.settings = [['category', 'Category'], ['difficulty', 'Difficulty'], ['duration', 'Speaking time'], ['prep', 'Preparation'], ['imp-audience-size', 'Audience']]
+      m.settings = [['category', 'Category'], ['difficulty', 'Difficulty'], ['prep', 'Preparation'], ['duration', 'Speaking time'], ['imp-audience-size', 'Audience']]
         .map(([id, label]) => cellFromSelect($(id), label, !m.running)).filter(Boolean);
       const go = result ? (usable($('next-round')) ? $('next-round') : $('retry')) : $('start');
-      m.actions = [
-        act('new', '↻  New question', $('new'), usable($('new')) && !m.running, 'go'),
-        act('start', '▶  ' + (clean(go?.textContent) || 'Start'), go, usable(go) && !m.running, 'start'),
-        act('finish', '■  Finish', $('finish'), m.running, 'stop'),
-      ];
-      m.primary = m.running ? m.actions[2] : m.actions[1].enabled ? m.actions[1] : m.actions[0];
+      const main = m.running ? act('finish', '■  Stop', $('finish'), true, 'stop') : act('start', '▶  ' + (clean(go?.textContent) || 'Start'), go, usable(go), 'start');
+      m.actions = [act('new', '↻  New question', () => { showQuestion = true; $('new').click(); }, usable($('new')) && !m.running, 'go'), main, settingsAct()];
+      m.primary = main.enabled ? main : m.actions[0];
       m.secondary = m.running ? null : m.actions[0];
       return withPopup(m);
     }
     // Drills (including Roulette and its Impromptu rounds)
+    const area = route().area, roulette = area === 'roulette';
     m.audienceEl = $('drill-audience-view');
     m.title = txt('drill-name') || txt('area-title');
     const intro = !visible($('drill-run-view')) && !visible($('drill-between-view')) && !visible($('drill-result-view'));
     if (visible($('drill-run-view'))) {
       m.running = true;
-      m.chips = [txt('drill-round-label')].filter(Boolean);
+      m.chips = [txt('drill-round-label')].filter((c) => c && c !== 'One round');
       m.prompt = txt('drill-prompt'); m.extra = [txt('drill-stage-title'), txt('drill-extra')].filter(Boolean).join(' — ');
       m.clock = txt('drill-clock'); m.signal = signalFrom($('drill-fill'));
       m.status = statusLine(txt('drill-status'), txt('drill-timing-label')) || SIGNAL_TEXT[m.signal];
       m.buzz = txt('drill-buzz'); m.cue = txt('drill-cue') || txt('drill-caption');
-      m.actions = [act('done', '✓  Done speaking', $('drill-done'), usable($('drill-done')), 'go'), act('stop', '■  Stop', $('drill-stop'), usable($('drill-stop')), 'stop')].filter((a) => a.el && !a.el.classList.contains('hidden'));
-      m.primary = m.actions.find((a) => a.id === 'done' && a.enabled) || null;
-      m.secondary = m.actions.find((a) => a.id === 'stop') || null;
+      const done = $('drill-done'), canDone = done && !done.classList.contains('hidden');
+      m.actions = [canDone ? act('done', '✓  Done speaking', done, usable(done), 'go') : act('new', '↻  New question', null, false, 'go'),
+        act('stop', '■  Stop', $('drill-stop'), usable($('drill-stop')), 'stop'), settingsAct()];
+      m.primary = canDone && usable(done) ? m.actions[0] : null;
+      m.secondary = m.actions[1];
     } else if (visible($('drill-between-view'))) {
       m.chips = [txt('between-label')].filter(Boolean); m.big = txt('between-points'); m.prompt = txt('between-headline'); m.extra = txt('between-next');
-      m.actions = [act('go', '▶  ' + (clean(txt('between-go')) || 'Next round'), $('between-go'), usable($('between-go')), 'go'), act('end', '■  End session', $('between-end'), usable($('between-end')), 'stop')];
-      [m.primary, m.secondary] = m.actions;
+      m.actions = [act('end', '■  End session', $('between-end'), usable($('between-end')), 'stop'), act('go', '▶  ' + (clean(txt('between-go')) || 'Next round'), $('between-go'), usable($('between-go')), 'start'), settingsAct()];
+      [m.secondary, m.primary] = m.actions;
     } else if (visible($('drill-result-view'))) {
-      m.chips = [txt('drill-result-name')].filter(Boolean); m.big = txt('drill-points'); m.prompt = txt('drill-headline');
+      m.big = txt('drill-points'); m.prompt = txt('drill-headline');
       m.extra = [txt('drill-points-label'), txt('drill-confidence')].filter(Boolean).join(' · ');
       m.cue = 'Recording, grades and AI feedback: ⚙ Settings';
-      m.actions = [act('again', '↻  Play again', $('drill-again'), usable($('drill-again')), 'go'), act('back', 'Back to start', $('drill-back'), usable($('drill-back')), 'plain')];
-      [m.primary, m.secondary] = m.actions;
+      m.actions = [act('back', 'Back to start', $('drill-back'), usable($('drill-back')), 'go'), act('again', '▶  Play again', $('drill-again'), usable($('drill-again')), 'start'), settingsAct()];
+      [m.secondary, m.primary] = m.actions;
     } else {
+      // Ready to start: description, or the first question (prepared now so Start begins with it)
       const landed = visible($('roulette-landed'));
-      m.chips = ['Ready'];
-      m.prompt = landed ? `Landed on ${txt('roulette-landed').split('\n')[0]}` : txt('drill-intro-summary');
+      const pv = roulette ? null : App.drillsUI?.preview?.();
+      const def = !roulette && App.drills?.drills?.[area];
+      m.prompt = landed ? `Landed on ${txt('roulette-landed').split('\n')[0]}` : roulette ? DESCRIPTIONS.roulette
+        : showQuestion && pv ? pv.prompt : (def ? def.summary : txt('drill-intro-summary'));
+      if (!roulette) m.extra = showQuestion && pv ? (pv.count > 1 ? `First of ${pv.count} · ` : '') + 'press New question for another' : (App.drillsUI?.perRound?.() ? 'Each round: ' + App.drillsUI.perRound() : '');
+      m.clock = pv ? App.timing.mmss(pv.speakSec) : '';
+      m.status = 'Ready · green while you speak, orange near the end, red at time';
       const play = landed ? $('landed-play') : $('drill-start');
-      m.actions = [act('play', '▶  ' + (clean(play?.textContent) || 'Play'), play, usable(play), 'go')];
-      m.primary = m.actions[0];
+      m.actions = [act('new', '↻  New question', () => { showQuestion = true; App.drillsUI.preview(true); }, !roulette && !!pv, 'go'),
+        act('play', '▶  ' + (roulette ? 'Spin & start' : 'Start'), play, usable(play), 'start'), settingsAct()];
+      m.primary = m.actions[1]; m.secondary = m.actions[0].enabled ? m.actions[0] : null;
     }
     // Settings row: Roulette mode, the drill's set-up choices and the audience
     if (visible($('roulette-modes'))) {
@@ -129,7 +156,7 @@
         choose: (i) => btns[i].click(), step: (d) => btns[(btns.indexOf(on) + d + btns.length) % btns.length].click() });
     }
     for (const sel of document.querySelectorAll('#drill-setup-form select')) { const c = cellFromSelect(sel, labelOf(sel), intro); if (c) m.settings.push(c); }
-    m.settings = m.settings.slice(0, 4);
+    m.settings = prepFirst(m.settings).slice(0, 4);
     const aud = cellFromSelect($('drill-audience-select'), 'Audience', intro); if (aud) m.settings.push(aud);
     return withPopup(m);
   }
@@ -148,8 +175,9 @@
    */
   function press(id) {
     const m = model();
-    if (id.startsWith('a:')) { const a = m.actions.find((x) => 'a:' + x.id === id); if (a?.enabled) { popupFor = null; a.el.click(); } }
+    if (id.startsWith('a:')) { const a = m.actions.find((x) => 'a:' + x.id === id); if (a?.enabled) { popupFor = null; a.run ? a.run() : a.el.click(); } }
     else if (id === 'settings') { popupFor = null; dismissed = true; close(); }
+    else if (id === 'home') { popupFor = null; dismissed = true; close(); location.hash = '#/home'; }
     else if (id === 'vr') { $('vr-enter')?.click(); }
     else if (id.startsWith('s:')) {
       const [cellId, dir] = id.slice(2).split(':');
@@ -182,7 +210,7 @@
       </div>
       <div class="stage-desk">
         <div class="desk-inner">
-          <div class="desk-head"><span class="stage-title"></span><span class="stage-chips"></span><span class="stage-buzz"></span></div>
+          <div class="desk-head"><button type="button" class="desk-home" data-id="home" aria-label="Home: all activities">⌂</button><span class="stage-title"></span><span class="stage-chips"></span><span class="stage-buzz"></span></div>
           <div class="stage-big hidden"></div>
           <div class="stage-prompt" aria-live="polite"></div>
           <div class="stage-extra"></div>
@@ -198,20 +226,21 @@
       <div class="stage-popup hidden" id="stage-popup" role="dialog" aria-modal="true" aria-labelledby="stage-popup-title">
         <div class="popup-card"><h3 id="stage-popup-title"></h3><div class="popup-options"></div><button type="button" class="popup-cancel" data-id="o:cancel">Cancel</button></div>
       </div>
-      <button class="stage-corner" id="stage-exit" type="button" title="Set-up, structures, library, progress and full results (Esc)">⚙ Settings</button>`;
+`;
     document.body.append(el);
     reopen = document.createElement('button');
     reopen.id = 'stage-reopen';
     reopen.className = 'primary hidden';
     reopen.textContent = '👥 Audience';
+    reopen.className = 'hidden';
     reopen.title = 'Back to the theatre and your audience';
     document.body.append(reopen);
-    $('stage-exit').onclick = () => press('settings');
+    el.querySelector('.desk-home').onclick = () => press('home');
     $('stage-vr').onclick = () => press('vr');
     el.querySelector('.desk-cells').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) press(b.dataset.id); };
     $('stage-popup').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) press(b.dataset.id); else if (e.target.id === 'stage-popup') press('o:cancel'); };
     el.querySelector('.stage-actions').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) press(b.dataset.id); };
-    reopen.onclick = () => { dismissed = false; const k = playScreen(); if (k) open(k); };
+    reopen.onclick = () => { dismissed = false; showQuestion = true; const k = playScreen(); if (k) open(k); }; // from the set-up page: show the first question
     addEventListener('keydown', (e) => {
       if (!isOpen() || e.target.closest?.('input, textarea, select')) return;
       if (e.key === 'Escape') { e.preventDefault(); press(current?.popup ? 'o:cancel' : 'settings'); }
@@ -333,7 +362,16 @@
   function tick() {
     const kind = playScreen();
     const r = location.hash;
-    if (r !== lastRoute) { dismissed = false; lastRoute = r; } // a new Play screen starts in the theatre
+    if (r !== lastRoute) {
+      if (r === '#/settings') aside = { route: lastRoute, dismissed, showQuestion }; // remember where you were
+      if (aside && r === aside.route) { ({ dismissed, showQuestion } = aside); aside = null; } // back from App settings: as you left it
+      else if (r !== '#/settings') {
+        // a new Play screen starts in the theatre, on its description (or on the set-up page from a home card's ⚙)
+        showQuestion = false;
+        dismissed = !!pendingSetup && r.startsWith(`#/${pendingSetup}/`); pendingSetup = null;
+      }
+      lastRoute = r;
+    }
     const on = App.ui?.prefs?.get('autoStage') !== false;
     if (!kind) {
       if (isOpen()) close();
@@ -354,7 +392,10 @@
     addEventListener('hashchange', () => setTimeout(tick, 0));
   }
 
-  App.stage = { init, model, press, close, isOpen,
+  /** Home card ⚙ Settings: open the activity's set-up page (not the theatre). Returning shows the first question. */
+  function openSetup(area) { pendingSetup = area; }
+  let pendingSetup = null, aside = null;
+  App.stage = { init, model, press, close, isOpen, openSetup,
     open: () => { const k = playScreen(); if (k) { dismissed = false; open(k); } },
     debug: () => ({ open: isOpen(), for: openFor, dismissed, is3d: is3D(), canvas: !!el?.querySelector('.stage-3d canvas'), audienceInside: !!el?.querySelector('.stage-slot .audience'),
       prompt: current?.prompt || '', clock: current?.clock || '', signal: current?.signal || null, primary: current?.primary?.label || null, secondary: current?.secondary?.label || null,

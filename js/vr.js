@@ -257,6 +257,37 @@ function buildCharacter(seat, i, far = false) {
       for (const x of [-0.025, 0.025]) { const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.015, 0.012), lam(0xffffff)); tooth.position.set(x, -0.05, 0.165); head.add(tooth); }
       break;
     }
+    case 'business': { // suit, white shirt and tie
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.21, 0.55, 14), parts.bodyMat); body.position.y = 0.72; g.add(body);
+      const shirt = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 3), lam(0xf4f4f6)); shirt.rotation.x = Math.PI; shirt.position.set(0, 0.9, 0.17); g.add(shirt);
+      const tie = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.22, 0.02), lam([0xc0392b, 0x2e86de, 0x8e44ad][i % 3])); tie.position.set(0, 0.86, 0.195); g.add(tie);
+      const h = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 14), lam(skin)); head.add(h);
+      addEyes(head, 2, 0.112, 0.025, 0.016, 0x1a1a22, 0x1a1a22);
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.134, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2.6), lam([0x2b1d14, 0x555555, 0x111111, 0x8a6a3a][i % 4])); hair.rotation.x = -0.3; head.add(hair);
+      break;
+    }
+    case 'student': { // hoodie (hood up or down) and headphones
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.55, 14), parts.bodyMat); body.position.y = 0.72; g.add(body);
+      const h = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 14), lam(skin)); head.add(h);
+      addEyes(head, 2, 0.112, 0.025, 0.016, 0x1a1a22, 0x1a1a22);
+      if (seat.hood) { const hood = new THREE.Mesh(new THREE.SphereGeometry(0.155, 20, 12, 0, Math.PI * 2, 0, Math.PI / 1.7), parts.bodyMat); hood.rotation.x = -0.55; hood.position.z = -0.02; head.add(hood); }
+      else {
+        const hair = new THREE.Mesh(new THREE.SphereGeometry(0.135, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2.4), lam([0x2b1d14, 0x5a3a22, 0x111111, 0xb5651d][i % 4])); hair.rotation.x = -0.35; head.add(hair);
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.012, 6, 20, Math.PI), lam(0x222222)); head.add(band);
+        for (const x of [-0.145, 0.145]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12), lam(0x222222)); cup.rotation.z = Math.PI / 2; cup.position.x = x; head.add(cup); }
+      }
+      break;
+    }
+    case 'kid': { // smaller, bright clothes, backpack straps, sometimes a cap
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.5, 14), parts.bodyMat); body.position.y = 0.7; g.add(body);
+      const h = new THREE.Mesh(new THREE.SphereGeometry(0.14, 20, 14), lam(skin)); head.add(h);
+      addEyes(head, 2, 0.12, 0.02, 0.02, 0x1a1a22, 0xffffff);
+      if (seat.cap) { const cap = new THREE.Mesh(new THREE.SphereGeometry(0.147, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2.3), lam(0xe63946)); head.add(cap); const peak = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.015, 0.1), lam(0xe63946)); peak.position.set(0, 0.06, 0.14); head.add(peak); }
+      else { const hair = new THREE.Mesh(new THREE.SphereGeometry(0.146, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2.4), lam([0x5a3a22, 0xd4a017, 0x111111, 0xb5651d][i % 4])); hair.rotation.x = -0.35; head.add(hair); }
+      for (const x of [-0.08, 0.08]) { const strap = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.45, 0.02), lam(0x333a4a)); strap.position.set(x, 0.74, 0.18); g.add(strap); }
+      g.scale.setScalar(0.8); // kids are smaller
+      break;
+    }
     default: { // people
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.21, 0.55, 14), parts.bodyMat); body.position.y = 0.72; g.add(body);
       const h = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 14), lam(skin)); head.add(h);
@@ -278,7 +309,7 @@ function buildAudience(n, type) {
     const f = seatSpots[i].face; p.g.lookAt(f[0], pos.y, f[1]); // face the speaker
     hall.add(p.g);
     avatars.push({ group: p.g, head: p.head, bodyMat: p.bodyMat, shirt: p.shirt, blink: p.blink, hands: p.hands, tail: p.tail, eyes: p.head.userData.eyes || [],
-      baseRot: p.g.rotation.clone(), phase: Math.random() * 6, nodUntil: 0, distracted: false, gesture: '', applaud: false, blinking: false, yaw: 0, roll: 0, pitch: 0, lean: 0 });
+      baseRot: p.g.rotation.clone(), basePos: p.g.position.clone(), phase: Math.random() * 6, nodUntil: 0, distracted: false, gesture: '', applaud: false, blinking: false, yaw: 0, roll: 0, pitch: 0, lean: 0 });
   });
   if (n > near) buildCrowd(near, n, type);
 }
@@ -303,12 +334,16 @@ function buildCrowd(from, to, type) {
   crowd = { bodies, heads, items, from };
 }
 const crowdM = new THREE.Matrix4(), crowdQ = new THREE.Quaternion(), crowdE = new THREE.Euler(), crowdP = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), GREY = new THREE.Color(0x55606f);
-function animateCrowd(now, level) {
+const crowdBodyM = new THREE.Matrix4();
+function animateCrowd(now, level, mode = '') {
   if (!crowd) return;
   const still = level === 'still', k = still ? 1 : 0.12;
+  const bodiesMove = !!mode || crowd.bodiesMoved;
   crowd.items.forEach((a, j) => {
-    let yaw = 0, roll = 0, pitch = 0;
-    if (a.distracted) { pitch = 0.55; yaw = 0.6; }
+    let yaw = 0, roll = 0, pitch = 0, lift = 0;
+    if (mode) { crowdP.setFromMatrixPosition(a.base); const cp = crowdPose(mode, now, a.phase, crowdP.x, crowdP.z); yaw = cp.yaw; roll = cp.roll; pitch = cp.pitch; lift = cp.lift; }
+    if (mode) { /* pose from the crowd mode */ }
+    else if (a.distracted) { pitch = 0.55; yaw = 0.6; }
     else if (a.gesture === 'g-left' || a.gesture === 'g-whisper-l') yaw = 0.55;
     else if (a.gesture === 'g-right' || a.gesture === 'g-whisper-r') yaw = -0.55;
     else if (a.gesture === 'g-tilt') roll = 0.3;
@@ -316,11 +351,13 @@ function animateCrowd(now, level) {
     const nod = now < a.nodUntil ? Math.sin((a.nodUntil - now) / 120) * 0.25 : 0;
     const breath = still ? 0 : Math.sin(now / 1100 + a.phase) * 0.01;
     crowdQ.setFromEuler(crowdE.set(a.pitch + nod, a.yaw, a.roll));
-    crowdM.compose(crowdP.set(0, 1.13 + breath, 0), crowdQ, ONE).premultiply(a.base);
+    crowdM.compose(crowdP.set(0, 1.13 + breath + lift, 0), crowdQ, ONE).premultiply(a.base);
     crowd.heads.setMatrixAt(j, crowdM);
+    if (bodiesMove) { crowdBodyM.makeTranslation(0, 0.72 + lift, 0).premultiply(a.base); crowd.bodies.setMatrixAt(j, crowdBodyM); }
     if (a.distracted !== a.wasGrey) { crowd.bodies.setColorAt(j, a.distracted ? a.shirt.clone().lerp(GREY, 0.7) : a.shirt); a.wasGrey = a.distracted; crowd.bodies.instanceColor.needsUpdate = true; }
   });
   crowd.heads.instanceMatrix.needsUpdate = true;
+  if (bodiesMove) { crowd.bodies.instanceMatrix.needsUpdate = true; crowd.bodiesMoved = !!mode; }
 }
 function syncAudience(el, now) {
   const people = el ? [...el.querySelectorAll('.person')] : [];
@@ -351,9 +388,46 @@ function syncAudience(el, now) {
     a.bodyMat.color.copy(a.distracted ? a.shirt.clone().lerp(grey, 0.7) : a.shirt);
   });
 }
+/* Whole-crowd movement modes (cartoon style), shared by detailed listeners and the batched crowd */
+function crowdPose(mode, now, phase, x, z) {
+  const t = now / 1000;
+  switch (mode) {
+    case 'moshing': { const b = Math.abs(Math.sin(t * 9 + phase)); return { lift: b * 0.08, pitch: Math.sin(t * 9 + phase) * 0.45, roll: 0, yaw: 0, sway: 0, hands: 0.5 }; }
+    case 'rioting': return { lift: Math.abs(Math.sin(t * 7 + phase)) * 0.04, pitch: -0.1, roll: Math.sin(t * 11 + phase) * 0.12, yaw: Math.sin(t * 3 + phase) * 0.3, sway: Math.sin(t * 14 + phase) * 0.05, hands: 1, shake: true };
+    case 'partying': return { lift: Math.abs(Math.sin(t * 4 + phase)) * 0.05, pitch: 0, roll: Math.sin(t * 2.2 + phase) * 0.2, yaw: Math.sin(t * 1.3 + phase) * 0.35, sway: Math.sin(t * 2.2 + phase) * 0.16, hands: 0.8 };
+    case 'wave': {
+      const pos = z > 1 || roomLayout === 'surround' ? Math.atan2(x, -z) * 3 : x; // round the room in the round, else across
+      const peak = Math.pow(Math.max(0, Math.sin(t * 2.6 - pos * 0.55)), 6);
+      return { lift: peak * 0.4, pitch: -peak * 0.2, roll: 0, yaw: 0, sway: 0, hands: peak > 0.25 ? 1 : 0 };
+    }
+  }
+  return null;
+}
+let planes = [], nextPlane = 0;
+const planeGeo = new THREE.ConeGeometry(0.05, 0.22, 3), planeMat = new THREE.MeshLambertMaterial({ color: 0xf4f4f0 });
+function animatePlanes(now, mode) {
+  // Rioting: paper planes sail from the crowd towards the stage (and fall short)
+  if (mode === 'rioting' && now > nextPlane && avatars.length) {
+    nextPlane = now + 350 + Math.random() * 500;
+    const a = avatars[Math.floor(Math.random() * avatars.length)], m = new THREE.Mesh(planeGeo, planeMat);
+    m.position.copy(a.group.position).add(new THREE.Vector3(0, 1.2, 0));
+    const target = new THREE.Vector3((Math.random() - 0.5) * 3, 0.5, -1.8);
+    m.userData = { from: m.position.clone(), to: target, born: now };
+    m.rotation.x = -Math.PI / 2; hall.add(m); planes.push(m);
+  }
+  planes = planes.filter((m) => {
+    const k = (now - m.userData.born) / 1600;
+    if (k >= 1) { hall.remove(m); return false; }
+    m.position.lerpVectors(m.userData.from, m.userData.to, k); m.position.y += Math.sin(k * Math.PI) * 0.8;
+    m.lookAt(m.userData.to.x, m.position.y - 0.2, m.userData.to.z); m.rotateX(Math.PI / 2);
+    return true;
+  });
+}
 function animateAudience(now) {
   const level = App.audience.motionLevel ? App.audience.motionLevel() : (reduced() ? 'still' : 'lively');
-  animateCrowd(now, level);
+  const mode = level === 'still' ? '' : (App.audience.crowdMode?.() || '');
+  animatePlanes(now, mode);
+  animateCrowd(now, level, mode);
   const still = level === 'still', k = still ? 1 : 0.12; // ease towards each pose
   for (const a of avatars) {
     // Target pose from the shared gesture (set by audience.js) or distraction
@@ -368,7 +442,10 @@ function animateAudience(now) {
       case 'g-whisper-r': yaw = -0.7; roll = -0.12; lean = 0.05; sway = -0.12; break;
       case 'g-fidget': sway = Math.sin(now / 70) * 0.06; break;
     }
+    const cp = mode ? crowdPose(mode, now, a.phase, a.basePos.x, a.basePos.z) : null;
+    if (cp) { yaw = cp.yaw; roll = cp.roll; pitch = cp.pitch; sway = cp.sway; }
     a.yaw += (yaw - a.yaw) * k; a.roll += (roll - a.roll) * k; a.pitch += (pitch - a.pitch) * k; a.lean += (lean - a.lean) * k;
+    a.group.position.y = a.basePos.y + (cp ? cp.lift : 0);
     const nod = now < a.nodUntil ? Math.sin((a.nodUntil - now) / 120) * 0.25 : 0;
     a.head.rotation.set(a.pitch + nod, a.yaw, a.roll);
     // Body: lean forward / towards a neighbour, and gentle breathing (seats stay fixed for comfort)
@@ -380,7 +457,11 @@ function animateAudience(now) {
     // Applause: hands up together, clapping
     if (a.hands) {
       const clap = a.applaud && !still, open = clap ? 0.05 + Math.abs(Math.sin(now / 55 + a.phase)) * 0.06 : 0.13;
-      a.hands.forEach((h, i) => { const s = i ? 1 : -1; h.position.set(s * open, clap ? 0.9 : 0.6, clap ? 0.24 : 0.2); });
+      if (cp && cp.hands && !clap) {
+        // hands up: fists shaking (rioting), waving (partying, wave), punching the air (moshing)
+        a.hands.forEach((h, i) => { const s = i ? 1 : -1, w = Math.sin(now / (cp.shake ? 60 : 160) + a.phase + i * 1.5) * 0.06;
+          h.position.set(s * (0.2 + w), 0.6 + 0.55 * cp.hands + (cp.shake ? w : Math.abs(w)), 0.12); });
+      } else a.hands.forEach((h, i) => { const s = i ? 1 : -1; h.position.set(s * open, clap ? 0.9 : 0.6, clap ? 0.24 : 0.2); });
     }
     if (a.blink) a.blink.visible = still || a.distracted ? true : Math.floor(now / 800 + a.phase) % 2 === 0;
     if (a.blink) a.blink.material.emissive.setHex(a.distracted ? 0xffb13b : 0xff5d5d);
@@ -454,47 +535,42 @@ function drawBoard(c, layout, m, hover, opts = {}) {
   rr(c, 0, 0, W, H, 40, '#132033');
   c.strokeStyle = '#2f4560'; c.lineWidth = 5; c.beginPath(); c.roundRect(3, 3, W - 6, H - 6, 38); c.stroke();
 
-  // Header: activity name and chips. On a flat screen ⚙ Settings is a page button in the corner;
-  // in VR the board carries its own Settings (leaves VR) and Reset position buttons.
+  // Header: ⌂ Home, then the activity name (large). In VR, Reset position sits at the right; round numbers as chips.
   let right = W - pad;
   if (opts.vr) {
-    for (const [id, label] of [['vr-settings', '⚙  Settings'], ['vr-reset', '↺  Reset position']]) {
-      c.font = font(28, 750); const bw = c.measureText(label).width + 44;
-      rr(c, right - bw, 36, bw, 56, 28, hover === id ? '#36507a' : '#24344c');
-      text(label, right - bw / 2, 64, 28, '#e9edf7', 750, 'center');
-      regions.push({ id, x: right - bw, y: 36, w: bw, h: 56 });
-      right -= bw + 14;
-    }
+    const label = '↺  Reset position'; c.font = font(30, 750); const bw = c.measureText(label).width + 48;
+    rr(c, right - bw, 34, bw, 66, 33, hover === 'vr-reset' ? '#36507a' : '#24344c');
+    text(label, right - bw / 2, 67, 30, '#e9edf7', 750, 'center');
+    regions.push({ id: 'vr-reset', x: right - bw, y: 34, w: bw, h: 66 }); right -= bw + 16;
   }
-  text(m.title.toUpperCase(), pad, 64, 30, '#79ddb8', 800, 'left', tall ? right - pad - 10 : 560);
-  const chipY = tall ? 130 : 64;
-  let cx = tall ? pad : right;
-  for (const chip of (tall ? m.chips : [...m.chips].reverse()).slice(0, 3)) {
-    c.font = font(28, 600); const w = Math.min(tall ? 420 : 360, c.measureText(chip).width + 40);
-    if (!tall && cx - w < pad + 600) break;
-    const x = tall ? cx : cx - w;
-    rr(c, x, chipY - 24, w, 48, 24, '#24344c');
-    text(chip, x + w / 2, chipY, 28, '#bfcfe8', 600, 'center', w - 24);
-    cx = tall ? cx + w + 12 : cx - w - 14;
+  for (const chip of [...m.chips].reverse().slice(0, 1)) {
+    c.font = font(32, 650); const w = c.measureText(chip).width + 44;
+    rr(c, right - w, 38, w, 58, 29, '#24344c'); text(chip, right - w / 2, 67, 32, '#bfcfe8', 650, 'center'); right -= w + 16;
   }
-  if (m.buzz) text(m.buzz, W - pad, tall ? 190 : 130, 40, '#f06d6d', 800, 'right');
+  const hb = 92;
+  rr(c, pad, 26, hb, 82, 24, hover === 'home' ? '#36507a' : '#24344c');
+  text('⌂', pad + hb / 2, 70, 58, '#e9edf7', 700, 'center');
+  regions.push({ id: 'home', x: pad, y: 26, w: hb, h: 82 });
+  text(m.title, pad + hb + 22, 68, tall ? 46 : 54, '#79ddb8', 850, 'left', right - pad - hb - 36);
+  if (m.buzz) text(m.buzz, W - pad, tall ? 170 : 150, 44, '#f06d6d', 800, 'right');
 
   // Prompt (with the score above it between rounds)
-  let y = tall ? 220 : 160;
+  let y = tall ? 190 : 175;
   if (m.big) { text(m.big, pad, y + 30, tall ? 100 : 110, '#79ddb8', 800); y += tall ? 110 : 120; }
-  let size = tall ? 54 : 60; c.font = font(size, 750);
-  const maxLines = tall ? 4 : 3;
+  // The question, as large as fits
+  let size = tall ? 70 : 82; c.font = font(size, 750);
+  const maxLines = tall ? 4 : 2;
   let lines = wrap(c, m.prompt || ' ', W - pad * 2);
-  while (lines.length > maxLines && size > 36) { size -= 4; c.font = font(size, 750); lines = wrap(c, m.prompt, W - pad * 2); }
+  while (lines.length > maxLines && size > 44) { size -= 4; c.font = font(size, 750); lines = wrap(c, m.prompt, W - pad * 2); }
   lines.slice(0, maxLines + 1).forEach((l, i) => text(l, pad, y + i * size * 1.2, size, '#e9edf7', 750));
   y += Math.min(maxLines + 1, lines.length) * size * 1.2;
-  if (m.extra) text(m.extra, pad, y + 4, tall ? 30 : 32, '#f2c66b', 600, 'left', W - pad * 2);
+  if (m.extra) text(m.extra, pad, y + 6, tall ? 34 : 38, '#f2c66b', 650, 'left', W - pad * 2);
 
   // Clock, status and the three timing lights
-  const clockY = tall ? 640 : 480, lr = tall ? 40 : 46, gap = tall ? 100 : 125, lightsX = W - pad - (tall ? 290 : 2 * lr + 2 * gap + 20);
-  if (m.clock) text(m.clock, pad - 6, clockY, tall ? 140 : 150, clockCss(m.signal), 800);
-  text(m.status, pad, clockY + (tall ? 110 : 112), tall ? 36 : 40, '#81dcb7', 700, 'left', tall ? W - pad * 2 : W - pad * 2 - 380);
-  if (m.cue) text(m.cue, pad, clockY + (tall ? 160 : 156), tall ? 28 : 30, '#ffe3a3', 600, 'left', tall ? W - pad * 2 : W - pad * 2 - 380);
+  const clockY = tall ? 660 : 500, lr = tall ? 40 : 46, gap = tall ? 100 : 125, lightsX = W - pad - (tall ? 290 : 2 * lr + 2 * gap + 20);
+  if (m.clock) text(m.clock, pad - 6, clockY - 10, tall ? 130 : 130, clockCss(m.signal), 800);
+  text(m.status, pad, clockY + (tall ? 100 : 98), tall ? 34 : 38, '#81dcb7', 700, 'left', tall ? W - pad * 2 : W - pad * 2 - 380);
+  if (m.cue) text(m.cue, pad, clockY + (tall ? 146 : 140), tall ? 28 : 30, '#ffe3a3', 600, 'left', tall ? W - pad * 2 : W - pad * 2 - 380);
   const on = lightsFor(m.signal);
   ['g', 'a', 'r'].forEach((k, i) => {
     c.save();
@@ -548,17 +624,19 @@ function drawStrip(c, m, hover) {
   c.strokeStyle = '#24344c'; c.lineWidth = 4; c.beginPath(); c.moveTo(R - 45, 40); c.lineTo(R - 45, H - 40); c.stroke();
 
   // Left column
-  text(m.title.toUpperCase(), L, 62, 36, '#79ddb8', 800, 'left', 520);
-  let cx = L + 560;
-  for (const chip of m.chips.slice(0, 2)) {
+  rr(c, L, 22, 88, 80, 22, hover === 'home' ? '#36507a' : '#24344c'); text('⌂', L + 44, 64, 56, '#e9edf7', 700, 'center');
+  regions.push({ id: 'home', x: L, y: 22, w: 88, h: 80 });
+  text(m.title, L + 106, 62, 50, '#79ddb8', 850, 'left', 640);
+  let cx = L + 770;
+  for (const chip of m.chips.slice(0, 1)) {
     c.font = font(32, 650); const w = Math.min(LW - (cx - L), c.measureText(chip).width + 44);
     if (w < 120) break;
     rr(c, cx, 34, w, 56, 28, '#24344c'); text(chip, cx + w / 2, 62, 32, '#bfcfe8', 650, 'center', w - 26); cx += w + 14;
   }
-  let size = 64; c.font = font(size, 750);
+  let size = 74; c.font = font(size, 750);
   let lines = wrap(c, m.prompt || ' ', LW);
-  while (lines.length > 2 && size > 44) { size -= 4; c.font = font(size, 750); lines = wrap(c, m.prompt, LW); }
-  const top = m.big ? 200 : 150;
+  while (lines.length > 2 && size > 46) { size -= 4; c.font = font(size, 750); lines = wrap(c, m.prompt, LW); }
+  const top = m.big ? 205 : 160;
   if (m.big) text(m.big, L, 140, 84, '#79ddb8', 850);
   lines.slice(0, 3).forEach((l, i) => text(l, L, top + i * size * 1.16, size, '#e9edf7', 750));
   if (m.extra) text(m.extra, L, top + Math.min(3, lines.length) * size * 1.16 + 4, 36, '#f2c66b', 650, 'left', LW);
@@ -635,12 +713,13 @@ function controllerRegion(ctrl) {
 function doAction(which, source, ctrl) {
   const r = which === 'primary' && ctrl ? controllerRegion(ctrl) : null;
   const pulse = () => { try { source?.gamepad?.hapticActuators?.[0]?.pulse?.(0.5, 60); } catch { /* no haptics */ } };
-  if (r && r.id === 'vr-settings') { pulse(); stop(); App.stage.press('settings'); window.scrollTo(0, 0); return true; } // leave VR for the set-up page
+  if (r && (r.id === 'a:settings' || r.id === 'vr-settings')) { pulse(); stop(); App.stage.press('settings'); window.scrollTo(0, 0); return true; } // leave VR for the set-up page
+  if (r && r.id === 'home') { pulse(); stop(); App.stage.press('home'); return true; }
   if (r && r.id === 'vr-reset') { pulse(); resetBoardPose(); return true; }
   if (r && r.id !== 'settings') { App.stage.press(r.id); pulse(); lastRead = 0; return true; }
   const a = which === 'primary' ? state?.primary : state?.secondary;
   if (!a || !a.enabled) return false;
-  a.el.click(); pulse();
+  if (a.run) a.run(); else a.el?.click(); pulse();
   lastRead = 0;
   return true;
 }
@@ -757,7 +836,7 @@ function layoutBoard(pxW = 1000, pxH = 800) {
   const tall = layout === 'tall', strip = layout === 'strip';
   const tilt = tall ? 0.3 : strip ? 0.5 : 0.48, maxShare = tall ? 0.6 : strip ? 0.58 : 0.52;
   // The strip leaves the bottom-right corner free for ⚙ Settings (by shifting left) instead of rising above it
-  const reserve = strip ? (205 / pxW) * 2 * camera.aspect : 0;
+  const reserve = 0; // ⚙ Settings is on the plinth now, so the board can use the full width
   // Widest board whose top stays within maxShare of the screen height
   let w = 2 * camera.aspect * (strip ? 0.985 : 0.97) - reserve, top = 1;
   for (let i = 0; i < 60; i++) {
@@ -767,7 +846,7 @@ function layoutBoard(pxW = 1000, pxH = 800) {
     w *= 0.97;
   }
   // Keep the bottom-right corner clear for the ⚙ Settings button: if the board's bottom edge reaches it, raise the board.
-  const halfW = w / 2 / camera.aspect, gapPx = (1 - halfW) * pxW / 2 + (strip ? 205 / 2 : 0), lift = gapPx < 205 ? (80 / pxH) * 2 : 0;
+  const lift = 0;
   board.pivot.position.set(-reserve / 2, -1.01 + lift, -1); board.pivot.rotation.x = -tilt;
   top = (-1 + lift + w * board.ratio * Math.cos(tilt)) / (1 + w * board.ratio * Math.sin(tilt));
   board.mesh.scale.set(w, w, 1); board.mesh.position.set(0, (w * board.ratio) / 2, 0);
@@ -890,4 +969,4 @@ export function boardRegionScreen(id) {
 }
 export const boardRegions = () => (board ? board.regions.map((r) => r.id) : []);
 /** Test helper: which room is built and how many listeners it shows. */
-export const roomInfo = () => ({ layout: roomLayout, seats: seatSpots.length, detailed: avatars.length, batched: crowd ? crowd.items.length : 0 });
+export const roomInfo = () => ({ layout: roomLayout, seats: seatSpots.length, detailed: avatars.length, batched: crowd ? crowd.items.length : 0, lift: avatars.slice(0, 8).map((a) => +(a.group.position.y - a.basePos.y).toFixed(2)), handY: avatars[0]?.hands ? +avatars[0].hands[0].position.y.toFixed(2) : null, planes: planes.length });

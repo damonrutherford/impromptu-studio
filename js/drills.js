@@ -178,7 +178,10 @@
     const S = D.session;
     S.round++;
     const drillId = S.drillIds[S.round - 1], def = DR.drillDef(drillId), params = paramsForRound(drillId);
-    const stages = def.build({ params, rng: Math.random, pool: poolForRound(drillId) });
+    // The first round uses the question already shown on the board (see preview), if the settings still match
+    const pv = S.round === 1 && D.preview && D.preview.drillId === drillId && JSON.stringify(D.preview.params) === JSON.stringify(params) ? D.preview : null;
+    const stages = pv ? pv.stages : def.build({ params, rng: Math.random, pool: poolForRound(drillId) });
+    D.preview = null;
     if (!stages.length) {
       toast(drillId === 'quickImpromptu' ? 'Every Impromptu question is hidden — show some in Impromptu Studio → Library.' : `The ${def.name} library is empty — add items or show hidden ones in its Library tab.`);
       return S.rounds.length ? finishSession() : abortSession();
@@ -224,7 +227,7 @@
     const s = (D.stage = { ...D.stages[D.idx], buzzes: 0, fillerBuzzes: 0, transcript: '', captionsUsed: false });
     $('drill-stage-title').textContent = s.title + (D.stages.length > 1 && !/ of \d/.test(s.title) ? ` · ${D.idx + 1}/${D.stages.length}` : '');
     $('drill-prompt').textContent = s.prompt;
-    $('drill-extra').textContent = s.keyMessage ? `Bridge to: “${s.keyMessage}”` : s.side ? (s.side === 'for' ? 'Argue FOR' : 'Argue AGAINST') : s.targets ? s.targets.join(' · ') : '';
+    $('drill-extra').textContent = s.keyMessage ? `Bridge to: “${s.keyMessage}”` : s.side ? (s.side === 'for' ? 'Argue FOR' : 'Argue AGAINST') : s.targets ? s.targets.join(' · ') : s.pitchTips ? pitchTip(0, s.speakSec) : '';
     $('drill-buzz').textContent = ''; $('drill-caption').textContent = ''; $('drill-cue').textContent = '';
     $('drill-done').classList.add('hidden');
     D.signals = s.signals || timing.thresholds('auto', s.speakSec);
@@ -294,6 +297,7 @@
     else if (D.phase === 'gap') { text = `Next question in ${Math.ceil(remaining)}s`; $('drill-clock').textContent = timing.mmss(Math.ceil(remaining)); }
     else if (D.phase === 'speaking') {
       $('drill-clock').textContent = timing.clockText(Math.floor(elapsed), D.total, dir);
+      if (D.stage && D.stage.pitchTips) $('drill-extra').textContent = pitchTip(elapsed, D.total); // Mystery Pitch: the next tip lights up
       // Green, then orange for the final stretch, red at time (shared with Impromptu Studio: timing.colourAt)
       const c = timing.colourAt(elapsed, D.signals.red);
       colour = c.colour; text = c.label;
@@ -433,6 +437,29 @@
     else { abortSession(); toast('Stopped — nothing saved'); }
   }
 
+  /* The first question, prepared before you press Start so the board can show it ("New question" swaps it). */
+  function preview(fresh = false) {
+    const area = D.area;
+    if (!area || area === 'roulette' || D.phase !== 'idle') return null;
+    const params = paramsForRound(area), key = JSON.stringify(params);
+    if (fresh || !D.preview || D.preview.drillId !== area || JSON.stringify(D.preview.params) !== key) {
+      const stages = DR.drillDef(area).build({ params, rng: Math.random, pool: poolForRound(area) });
+      D.preview = stages.length ? { drillId: area, params, stages } : null;
+    }
+    if (!D.preview) return null;
+    const s = D.preview.stages[0];
+    return { prompt: s.mystery ? '🎁 Your mystery item is revealed when you press Start.' : s.prompt + (s.keyMessage ? ` → bridge to “${s.keyMessage}”` : s.side ? ` (argue ${s.side === 'for' ? 'FOR' : 'AGAINST'})` : ''),
+      speakSec: s.speakSec, count: D.preview.stages.length };
+  }
+
+  /* Mystery Pitch: five tips, each lighting up at its point in the pitch (0, 1/6, 5/12, 2/3 and 5/6 of the time) */
+  const PITCH_TIPS = [['Catchy opener', 'grab their attention'], ['Describe it with fun words', '“sleek, metallic, ergonomic…”'], ['Make its function outrageously life-changing', 'go big!'], ['The problem it solves in their life', 'name the pain'], ['Call to action', '“Grab yours today!”']];
+  function pitchTip(elapsed, total) {
+    const at = [0, 1 / 6, 5 / 12, 2 / 3, 5 / 6].filter((f) => elapsed >= f * total).length - 1;
+    const i = Math.max(0, at), [tip, hint] = PITCH_TIPS[i];
+    return `Tip ${i + 1}/5: ${tip} (${hint})`;
+  }
+
   /* ---------- Per-answer review: recording, grades, confidence and AI feedback ---------- */
   function answerMetrics(st) {
     const au = st.audio, tx = st.transcript || '', words = text.words(tx).length, f = text.fillers(tx);
@@ -565,7 +592,7 @@
   }
 
   /* ---------- AI: add library items from a theme ---------- */
-  const KIND = { questions: 'questions', topics: 'questions', statements: 'debate', words: 'words', messages: 'messages' };
+  const KIND = { questions: 'questions', topics: 'questions', statements: 'debate', words: 'words', messages: 'messages', items: 'items' };
   function themeMsg(t) { $('drill-theme-status').textContent = t; $('drill-theme-status').dataset.state = 'msg'; }
   async function generateItems() {
     const area = D.area; if (area === 'roulette') return;
@@ -750,5 +777,6 @@
     };
   }
 
-  App.drillsUI = { init, show, title, stop, isBusy: () => D.phase !== 'idle', renderList: () => {}, updateAI };
+  App.drillsUI = { init, show, title, stop, isBusy: () => D.phase !== 'idle', renderList: () => {}, updateAI, preview,
+    perRound: () => { const a = D.area; if (!a || a === 'roulette') return ''; const def = DR.drillDef(a); return def.perRound(paramsForRound(a)); } };
 })();

@@ -315,11 +315,10 @@ body.stage-open{overflow:hidden}
 .stage-chips span{background:#24344c;color:#bfcfe8;border-radius:99px;padding:3px 11px;font-size:12px;font-weight:600}
 .stage-buzz{color:#f06d6d;font-weight:800}
 .stage-buzz:empty{display:none}
-.stage-corner,#stage-reopen{min-height:60px;min-width:170px;padding:12px 24px;font-size:20px;font-weight:800;border-radius:16px;
+#stage-reopen{min-height:76px;min-width:230px;padding:14px 30px;font-size:24px;font-weight:850;border-radius:20px;
   background:#36578a;color:#fff;border:2px solid #4a6fa8;box-shadow:0 8px 24px rgba(0,0,0,.4)}
-.stage-corner{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:3}
-.stage-corner:hover,#stage-reopen:hover{background:#4467a0}
-@media (max-width:1400px){.stage-view:not(.is3d) .stage-desk{padding-bottom:calc(80px + env(safe-area-inset-bottom))}}
+#stage-reopen:hover{background:#4467a0}
+
 .stage-big{font-size:clamp(34px,6vw,60px);font-weight:850;color:#79ddb8;line-height:1}
 .stage-prompt{font-size:clamp(18px,2.5vw,30px);font-weight:750;line-height:1.22;color:#e9edf7}
 .stage-extra{font-size:clamp(13px,1.5vw,17px);color:#f2c66b;white-space:pre-line}
@@ -427,3 +426,42 @@ body.stage-open{overflow:hidden}
 .popup-options button.current{background:#57ca9c;color:#08251b;border-color:#57ca9c}
 .popup-cancel{width:100%;margin-top:12px;background:transparent;color:#bfcfe8}
 .audience.crowd.mega .person{zoom:.42;margin:-5px -2px}
+
+/* v6.1: unified plinth (2D board header), Settings close button */
+.desk-home{background:#24344c;color:#e9edf7;border:0;border-radius:12px;font-size:22px;line-height:1;padding:6px 12px;margin-right:8px}
+.stage-title{font-size:18px!important}
+.stage-prompt{font-size:clamp(22px,3vw,36px)!important}
+.settings-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.card-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* v6.1: new audience types (2D) */
+.k-business .hair,.k-student .hair,.k-kid .hair{left:-1px;right:-1px;top:-2px;height:9px;border-radius:12px 12px 4px 4px;background:#3b2a20}
+.k-business .torso{position:relative;background:var(--shirt)}
+.k-business .shirt{left:50%;top:0;width:12px;height:16px;margin-left:-6px;background:#f4f4f6;clip-path:polygon(0 0,100% 0,50% 100%)}
+.k-business .tie{left:50%;top:2px;width:4px;height:14px;margin-left:-2px;background:#c0392b;border-radius:1px 1px 3px 3px}
+.k-student .torso{position:relative;border-radius:12px 12px 4px 4px}
+.k-student .hood{left:-4px;right:-4px;top:-4px;bottom:3px;border:4px solid var(--shirt);border-bottom:0;border-radius:16px 16px 6px 6px}
+.k-student .phones{left:-3px;right:-3px;top:2px;height:12px;border:3px solid #222;border-bottom:0;border-radius:12px 12px 0 0}
+.k-student .pocket{left:25%;right:25%;bottom:4px;height:6px;border-radius:3px;background:rgba(0,0,0,.18)}
+.k-kid{zoom:.82}
+.k-kid .head{width:26px;height:26px}
+.k-kid .cap{left:-2px;right:-2px;top:-3px;height:9px;border-radius:10px 10px 2px 2px;background:#e63946}
+.k-kid .cap::after{content:'';position:absolute;right:-6px;bottom:0;width:9px;height:3px;background:#e63946;border-radius:2px}
+.k-kid .torso{position:relative}
+.k-kid .strap{top:0;width:3px;height:100%;background:rgba(0,0,0,.25)}.k-kid .strap.l{left:22%}.k-kid .strap.r{right:22%}
+/* v6.1: whole-crowd movement modes (2D). The 3D theatre animates the same modes. */
+.audience[data-crowd="moshing"] .person{animation:mosh .45s ease-in-out infinite;animation-delay:calc(var(--r) * -.05s)}
+.audience[data-crowd="moshing"] .person .head{animation:headbang .45s ease-in-out infinite;animation-delay:calc(var(--r) * -.05s)}
+.audience[data-crowd="rioting"] .person{animation:riot .3s ease-in-out infinite;animation-delay:calc(var(--r) * -.03s);filter:saturate(1.3)}
+.audience[data-crowd="rioting"] .person .head{background:color-mix(in srgb,var(--skin) 75%,#e04b4b)}
+.audience[data-crowd="partying"] .person{animation:party .9s ease-in-out infinite alternate;animation-delay:calc(var(--r) * -.09s)}
+.audience[data-crowd="wave"] .person{animation:wave 2.4s ease-in-out infinite;animation-delay:calc(var(--i) * .12s)}
+@keyframes mosh{50%{translate:0 -6px}}
+@keyframes headbang{50%{rotate:0 0 1 22deg;translate:0 4px}}
+@keyframes riot{25%{translate:-2px -2px;rotate:-3deg}75%{translate:2px -1px;rotate:3deg}}
+@keyframes party{from{rotate:-10deg;translate:-2px 0}to{rotate:10deg;translate:2px -4px}}
+@keyframes wave{0%,30%,100%{translate:0 0}12%{translate:0 -14px;scale:1.06}}
+.aud-fx{position:absolute;font-size:16px;pointer-events:none;animation:fx 1.6s ease-out forwards;z-index:2}
+.aud-fx.rioting{animation-name:fxThrow}
+@keyframes fx{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-60px) rotate(20deg)}}
+@keyframes fxThrow{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-90px) translateX(40px) rotate(-30deg)}}

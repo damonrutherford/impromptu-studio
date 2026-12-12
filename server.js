@@ -93,7 +93,7 @@ function checkQuota(ip, own) {
 const STRUCTURES = ['prep', 'past', 'star', 'psb', 'verdict', 'three', 'story'];
 const STRUCTURE_GUIDE = 'prep = Point, Reason, Example, Point; past = Past, Present, Future; star = Situation, Task, Action, Result; psb = Problem, Solution, Benefit; verdict = Side one, Side two, Verdict; three = Opening, three points, Close; story = Beginning, Middle, End';
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
-const LIBRARY_KINDS = ['questions', 'debate', 'words', 'messages'];
+const LIBRARY_KINDS = ['questions', 'debate', 'words', 'messages', 'items'];
 function str(v, max, name, required = false) {
   if (v == null || v === '') { if (required) throw new HttpError(400, `Missing ${name}`); return ''; }
   if (typeof v !== 'string') throw new HttpError(400, `Invalid ${name}`);
@@ -180,7 +180,7 @@ function topicsOutput(d, kind = 'questions') {
     let q = clip(typeof t === 'string' ? t : t && t.question, 160).replace(/\s+/g, ' ');
     if (word) q = q.toLowerCase().replace(/[^a-z\u00c0-\u024f-]/g, '').slice(0, 20); // story words: one plain word each
     return { question: q, difficulty: LEVELS.includes(t && t.difficulty) ? t.difficulty : 'Intermediate' };
-  }).filter((t) => t.question.length >= (word ? 2 : 8) && !seen.has(t.question.toLowerCase()) && seen.add(t.question.toLowerCase())).slice(0, 12);
+  }).filter((t) => t.question.length >= (word ? 2 : kind === 'items' ? 3 : 8) && !seen.has(t.question.toLowerCase()) && seen.add(t.question.toLowerCase())).slice(0, 12);
   if (!topics.length) throw new HttpError(422, 'No suitable topics could be generated for that theme. Try a different theme.');
   return { topics };
 }
@@ -242,6 +242,11 @@ Given a theme, choose "count" distinct single words connected to it.
 - Concrete, easy to picture and fun to build a story around (mostly nouns, some verbs). One word each, lower case, no names or brands.
 ${LIBRARY_RULES}
 Return ONLY JSON: {"topics":[{"question":"word","difficulty":"Beginner"}]}.`,
+  items: `You choose everyday objects for a "Mystery Pitch" game: the speaker must improvise a one-minute sales pitch for a random item.
+Given a theme, choose "count" distinct ordinary, safe, easy-to-picture physical items connected to it (for example "a stapler", "a rubber duck").
+- Start each with one fitting emoji, then a short name with "a" or "an" (for example "🖇️ a stapler"). Under 40 characters. No brands, weapons, medicines or anything unsafe.
+${LIBRARY_RULES}
+Return ONLY JSON: {"topics":[{"question":"🖇️ a stapler","difficulty":"Beginner"}]}.`,
   messages: `You write key messages for a "bridging" drill: the speaker answers a question, then steers ("bridges") to a key message.
 Given a theme, write "count" distinct key messages connected to it: short, positive, quotable statements a person might want to get across, as at work or in an interview (for example "Small habits build big results").
 - Each under 90 characters, a statement not a question, UK English.

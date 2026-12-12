@@ -68,8 +68,16 @@
   }
   window.addEventListener('hashchange', render);
   document.addEventListener('click', (e) => {
+    const su = e.target.closest('[data-setup]');
+    if (su) { e.preventDefault(); App.stage.openSetup(su.dataset.setup); go(su.dataset.setup, 'play'); return; } // the activity's set-up page, not the theatre
     const g = e.target.closest('[data-go]');
-    if (g) { e.preventDefault(); const [a, t] = g.dataset.go.split('/'); go(a, t); return; }
+    if (g) {
+      e.preventDefault();
+      // The ⚙ cog toggles: open App settings, or close them and go back where you were
+      if (g.dataset.go === 'settings' && current.area === 'settings') { closeSettings(); return; }
+      if (g.dataset.go === 'settings' && current.area !== 'settings') beforeSettings = location.hash || '#/home';
+      const [a, t] = g.dataset.go.split('/'); go(a, t); return;
+    }
     const t = e.target.closest('[data-area-tab]');
     if (t) go(current.area, t.dataset.areaTab);
   });
@@ -78,7 +86,7 @@
   $('brand').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go('home'); } };
 
   /* ---------- Home page ---------- */
-  const ICONS = { impromptu: '🎤', quickImpromptu: '🎤', rapidFire: '⚡', noHesitation: '⏱️', threeWords: '📖', bridge: '🌉', flipSide: '🔄', roulette: '🎲' };
+  const ICONS = { impromptu: '🎤', quickImpromptu: '🎤', rapidFire: '⚡', noHesitation: '⏱️', threeWords: '📖', bridge: '🌉', flipSide: '🔄', mysteryPitch: '🎁', roulette: '🎲' };
   App.icons = ICONS;
   const ago = (d) => {
     if (!d) return '';
@@ -88,7 +96,7 @@
   function card(id, name, skill, summary, stats, cls = '') {
     return `<div class="home-card ${cls}" data-card="${id}"><div class="icon" aria-hidden="true">${ICONS[id]}</div><h3>${esc(name)}</h3>`
       + `<span class="chip" style="align-self:flex-start">${esc(skill)}</span><p>${esc(summary)}</p><div class="stats">${esc(stats)}</div>`
-      + `<div class="card-actions"><button class="primary" data-go="${id}/play" aria-label="Play ${esc(name)}">▶ Play</button><button class="secondary" data-go="${id}/progress">Progress</button></div></div>`;
+      + `<div class="card-actions"><button class="primary" data-go="${id}/play" aria-label="Play ${esc(name)}">▶ Play</button><button class="secondary" data-setup="${id}" aria-label="${esc(name)} settings">⚙ Settings</button><button class="secondary" data-go="${id}/progress">Progress</button></div></div>`;
   }
   function renderHome() {
     const list = history.read(store);
@@ -104,6 +112,10 @@
     $('home-grid').innerHTML = cards.join('');
     renderHomeProgress(list);
   }
+
+  let beforeSettings = '#/home';
+  function closeSettings() { location.hash = beforeSettings && beforeSettings !== '#/settings' ? beforeSettings : '#/home'; }
+  $('settings-close').onclick = closeSettings;
 
   /* Streak and improvement banner */
   function renderHomeProgress(list) {
@@ -274,6 +286,8 @@
     b.disabled = !ok;
     b.textContent = ok ? '🥽 Enter VR' : 'VR not supported';
     b.title = ok ? 'Practise on a 3D stage in your headset' : why;
+    // Surround audiences need a headset: only offer them when one is available
+    if (App.vrSupported !== !!ok) { App.vrSupported = !!ok; App.audience.refresh(); }
   }
   async function detectXR() {
     showVRButton(false, 'Checking for a VR headset…');

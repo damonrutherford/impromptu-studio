@@ -163,7 +163,7 @@ test('drills: session summary and roulette order', () => {
   for (let i = 1; i < order.length; i++) assert.notEqual(order[i], order[i - 1]);
   assert.deepEqual(drillsApi.rouletteOrder(['a'], 3, Math.random), ['a', 'a', 'a']);
   assert.deepEqual(drillsApi.resolveParams(drillsApi.roulette, {}), { mode: 'session', rounds: 1, impLength: 'quick', impPrep: 15, spin: 'on' });
-  assert.deepEqual(drillsApi.rouletteCandidates.map((d) => d.id), ['rapidFire', 'noHesitation', 'threeWords', 'bridge', 'flipSide', 'quickImpromptu']);
+  assert.deepEqual(drillsApi.rouletteCandidates.map((d) => d.id), ['rapidFire', 'noHesitation', 'threeWords', 'bridge', 'mysteryPitch', 'flipSide', 'quickImpromptu']);
   assert.equal(drillsApi.drillDef('quickImpromptu').name, 'Impromptu round');
 });
 

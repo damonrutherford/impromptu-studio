@@ -1,5 +1,14 @@
 # Impromptu Studio 5.1
 
+## What's new in 6.1
+
+- **New activity: 🎁 Mystery Pitch.** A random everyday item is revealed when you press Start, and you sell it. Tips light up in turn: catchy opener, fun descriptive words, an outrageously dramatic claim about what it does, the problem it solves, and a call to action. Set-up offers preparation (none/5/10 s) and pitch length (30 s/1 min/90 s). The AI library can add new items.
+- **The same plinth everywhere:** ⌂ Home by the (larger) title; **New question · Start/Stop (one button) · ⚙ Settings** in the same place in every activity; preparation shown before speaking time; the clock and traffic lights are visible from the start; the question text is larger.
+- **Entry points:** from Home → Play the plinth shows a description of the activity; from the set-up page it shows the first question. New question swaps it, and Start begins with it.
+- **Home cards:** ▶ Play · ⚙ Settings · Progress. The top cog opens settings and closes them again (✕ Close too). The 👥 Audience button is bigger. Category and difficulty were removed from the corner.
+- **Audiences:** new types Business people, University students, Elementary school students. New movement modes: Moshing, Rioting (cartoon, paper planes), Partying, Stadium wave. "Wide" is now **Large**, and **Surround** only appears on VR headsets.
+- Fix: the controller grip for New question in a headset no longer errors.
+
 ## What's new in 6.0
 
 - **Four audience sizes:**
