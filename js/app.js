@@ -67,6 +67,13 @@
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', render);
+  // After progress arrives from the account, redraw whatever is showing (never interrupting a session in progress)
+  App.onSynced = () => {
+    if (current.area === 'home') renderHome();
+    else if (current.area === 'impromptu' && current.tab === 'library') renderLibrary();
+    else if (current.area === 'impromptu' && current.tab === 'progress') renderHistory();
+    else if (current.area !== 'settings' && current.tab && current.tab !== 'play') App.drillsUI.show(current.area, current.tab);
+  };
   document.addEventListener('click', (e) => {
     const su = e.target.closest('[data-setup]');
     if (su) { e.preventDefault(); App.stage.openSetup(su.dataset.setup); go(su.dataset.setup, 'play'); return; } // the activity's set-up page, not the theatre

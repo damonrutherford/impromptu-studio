@@ -465,3 +465,44 @@ body.stage-open{overflow:hidden}
 .aud-fx.rioting{animation-name:fxThrow}
 @keyframes fx{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-60px) rotate(20deg)}}
 @keyframes fxThrow{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-90px) translateX(40px) rotate(-30deg)}}
+
+/* ---------- Accounts (6.2) ---------- */
+.nav .account-btn{display:flex;align-items:center;gap:8px;position:relative}
+.nav .account-btn.signed-out{background:var(--accent-strong);color:var(--on-accent);border-color:transparent;font-weight:800}
+.nav .account-btn.signed-in{padding:5px 8px;border-radius:999px}
+.avatar{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--accent-strong);color:var(--on-accent);font-weight:800;font-size:13px;letter-spacing:.3px}
+.avatar.big{width:54px;height:54px;font-size:20px;flex:none}
+.sync-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none}
+.sync-dot.ok{background:var(--good)}.sync-dot.busy{background:#7aa7e0}.sync-dot.warn{background:var(--warn)}.sync-dot.bad{background:#e5534b}
+.account-btn .sync-dot{position:absolute;right:4px;bottom:4px;border:2px solid var(--nav-bg)}
+.account-dialog{width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;border:1px solid var(--border);border-radius:18px;background:var(--panel);color:var(--text);padding:26px 24px 22px;box-shadow:0 24px 70px rgba(0,0,0,.45)}
+.account-dialog::backdrop{background:rgba(4,9,18,.62)}
+.account-dialog h2{margin:0 0 6px;font-size:22px}
+.account-dialog p{line-height:1.5}
+.account-close{position:absolute;top:12px;right:12px;background:none;border:0;color:var(--muted);font-size:18px;padding:6px 9px;border-radius:8px}
+.account-close:hover{background:var(--subpanel)}
+.acct-providers{display:grid;gap:9px;margin:14px 0 4px}
+.acct-provider{width:100%;padding:12px 14px;font-weight:700}
+.acct-or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:14px 0 10px}
+.acct-or::before,.acct-or::after{content:'';flex:1;height:1px;background:var(--border)}
+.acct-tabs{display:flex;gap:4px;background:var(--field);border:1px solid var(--border);border-radius:11px;padding:3px;margin-bottom:12px}
+.acct-tabs button{flex:1;background:none;border:0;color:var(--muted);padding:8px;border-radius:8px;font-weight:700}
+.acct-tabs button[aria-selected="true"]{background:var(--nav-active);color:var(--nav-text)}
+.acct-form{display:grid;gap:11px}
+.acct-field{display:grid;gap:5px;font-size:13px;color:var(--label)}
+.acct-field input{background:var(--field);border:1px solid var(--field-border);border-radius:9px;padding:11px;color:var(--field-text);width:100%;font-size:16px}
+.acct-field input:focus{border-color:var(--accent)}
+.link-button{background:none;border:0;color:var(--accent);padding:4px;justify-self:center;text-decoration:underline}
+.acct-msg{border-radius:10px;padding:9px 12px;font-size:14px;margin:10px 0}
+.acct-msg.bad{background:rgba(229,83,75,.14);border:1px solid rgba(229,83,75,.5)}
+.acct-msg.ok{background:rgba(87,219,132,.12);border:1px solid rgba(87,219,132,.45)}
+.acct-head{display:flex;gap:14px;align-items:center;margin-bottom:12px;padding-right:28px}
+.acct-head h2{margin:0}
+.acct-sync{display:flex;align-items:center;gap:9px;background:var(--subpanel);border-radius:11px;padding:10px 12px;font-size:14px}
+.acct-sync span:nth-child(2){flex:1}
+.secondary.small{padding:6px 10px;font-size:13px}
+.acct-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.acct-actions .primary{margin-left:auto}
+.acct-danger{border-top:1px solid var(--border);padding-top:10px;margin-top:6px}
+.acct-danger summary{cursor:pointer;color:var(--muted);font-size:13px}
+button.danger{background:#b8322b;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-weight:700}

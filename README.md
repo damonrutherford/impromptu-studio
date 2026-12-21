@@ -1,5 +1,12 @@
 # Impromptu Studio 5.1
 
+## What's new in 6.2
+
+- **Accounts (optional).** A **Sign in** button lets people continue with **Google** or **Microsoft**, or create an account with an **email and password** (with email confirmation and password reset). Apple can be switched on later. Powered by Supabase; set it up with [SUPABASE-SETUP.md](SUPABASE-SETUP.md). Until it's configured, the app works exactly as before.
+- **Progress follows you.** When signed in, practice history, streaks, your own questions, library changes and settings sync across devices, including practice done offline. Deletions stay deleted. Progress made as a guest is kept when you first sign in. Your personal AI key, VR board position and AI spending cap stay on each device.
+- **Account panel:** sync status and Sync now, Download my data, Change password, Sign out (removes your progress from a shared device; it stays in your account) and Delete account.
+- **Server (optional):** `REQUIRE_SIGN_IN_FOR_AI=true` limits the server's AI key to signed-in users; hourly limits follow the account.
+
 ## What's new in 6.1
 
 - **New activity: 🎁 Mystery Pitch.** A random everyday item is revealed when you press Start, and you sell it. Tips light up in turn: catchy opener, fun descriptive words, an outrageously dramatic claim about what it does, the problem it solves, and a call to action. Set-up offers preparation (none/5/10 s) and pitch length (30 s/1 min/90 s). The AI library can add new items.

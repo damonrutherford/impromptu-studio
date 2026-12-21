@@ -25,6 +25,9 @@
     const headers = { ...(init.headers || {}) };
     const k = keyStore.get();
     if (useKey && k) headers['X-User-Api-Key'] = k;
+    // Signed in: the server can use the account for fair-use limits (and, if it requires it, to allow its AI key)
+    const signedInToken = App.account?.signedIn?.() ? await App.account.token().catch(() => null) : null;
+    if (signedInToken) headers.Authorization = 'Bearer ' + signedInToken;
     try {
       const r = await fetch(path, { ...init, headers, signal: ctl.signal });
       const data = await r.json().catch(() => ({ error: 'Unexpected response from the AI service.' }));

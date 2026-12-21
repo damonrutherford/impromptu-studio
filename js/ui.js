@@ -42,9 +42,19 @@
       try { localStorage.removeItem(App.config.storage.prefs); } catch { /* ignore */ }
       listeners.forEach((fn) => fn('*'));
     },
+    /** Re-read settings saved by another part of the app (e.g. after syncing from the account). */
+    reload() { this.load(); listeners.forEach((fn) => fn('*')); },
     onChange(fn) { listeners.push(fn); },
     get(name) { return this.values[name]; }
   };
 
-  App.ui = { $, esc, toast, secs, download, prefs, store: window.localStorage };
+  // Storage used by the app's progress modules. Writes are reported so signed-in users' progress can sync.
+  const writeListeners = [];
+  const store = {
+    getItem: (k) => localStorage.getItem(k),
+    setItem(k, v) { localStorage.setItem(k, v); writeListeners.forEach((fn) => fn(k)); },
+    removeItem(k) { localStorage.removeItem(k); writeListeners.forEach((fn) => fn(k)); },
+    onWrite(fn) { writeListeners.push(fn); }
+  };
+  App.ui = { $, esc, toast, secs, download, prefs, store };
 })();

@@ -18,6 +18,11 @@ const CFG = {
   perIpPerHour: Number(env.AI_CALLS_PER_IP_PER_HOUR || 40),
   perDay: Number(env.AI_CALLS_PER_DAY || 400),
   allowUserKeys: env.ALLOW_USER_KEYS !== 'false',
+  // Accounts (Supabase). With REQUIRE_SIGN_IN_FOR_AI=true, the server's own AI key is only used for signed-in users
+  // (personal keys still work without signing in). Needs SUPABASE_URL and SUPABASE_ANON_KEY (the public anon key).
+  supabaseUrl: (env.SUPABASE_URL || '').replace(/\/$/, ''),
+  supabaseAnonKey: env.SUPABASE_ANON_KEY || '',
+  requireSignIn: env.REQUIRE_SIGN_IN_FOR_AI === 'true',
   maxJson: 40_000,
   maxAudio: 12 * 1024 * 1024,
   timeoutMs: 90_000
@@ -46,7 +51,7 @@ const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+  'Content-Security-Policy': `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://*.supabase.co${CFG.supabaseUrl && !/\.supabase\.co$/.test(CFG.supabaseUrl) ? ' ' + CFG.supabaseUrl : ''}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`
 };
 
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
@@ -72,6 +77,24 @@ function keyFor(req) {
   }
   if (serverKey()) return { key: serverKey(), own: false };
   throw new HttpError(503, 'AI features are not configured. Add your own API key in Settings, or set OPENAI_API_KEY on the server.');
+}
+
+/* ---------- Signed-in users (Supabase access tokens, checked with Supabase and cached briefly) ---------- */
+const tokenCache = new Map();
+async function signedInUser(req) {
+  const m = /^Bearer\s+([A-Za-z0-9._-]{20,4000})$/.exec(String(req.headers.authorization || ''));
+  if (!m || !CFG.supabaseUrl || !CFG.supabaseAnonKey) return null;
+  const hit = tokenCache.get(m[1]);
+  if (hit && hit.until > Date.now()) return hit.id;
+  try {
+    const r = await fetch(CFG.supabaseUrl + '/auth/v1/user', { headers: { apikey: CFG.supabaseAnonKey, Authorization: 'Bearer ' + m[1] }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return null;
+    const u = await r.json();
+    if (!u?.id) return null;
+    if (tokenCache.size > 5000) tokenCache.clear();
+    tokenCache.set(m[1], { id: u.id, until: Date.now() + 5 * 60_000 });
+    return u.id;
+  } catch { return null; }
 }
 
 /* ---------- Rate limiting and daily cap (in memory; use Redis or the database in production) ---------- */
@@ -303,17 +326,21 @@ async function handle(req, res) {
   const ip = req.socket.remoteAddress || 'unknown';
 
   if (req.method === 'GET' && url === '/api/status') {
-    return send(res, 200, { configured: !!serverKey(), allowUserKeys: CFG.allowUserKeys, limits: { perHour: CFG.perIpPerHour }, models: { text: CFG.textModel, transcribe: CFG.transcribeModel } });
+    return send(res, 200, { configured: !!serverKey(), allowUserKeys: CFG.allowUserKeys, signInRequired: CFG.requireSignIn && !!serverKey(), limits: { perHour: CFG.perIpPerHour }, models: { text: CFG.textModel, transcribe: CFG.transcribeModel } });
   }
   if (url.startsWith('/api/')) {
     if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
     if (!AI_ROUTES.includes(url)) throw new HttpError(404, 'Not found');
     const auth = keyFor(req);
+    // Rate limits follow the account when signed in, otherwise the network address
+    const userId = await signedInUser(req);
+    if (!auth.own && CFG.requireSignIn && !userId) throw new HttpError(401, 'Please sign in to use AI feedback (or add your own API key in Settings).');
+    const who = userId ? 'user:' + userId : ip;
     const ct = String(req.headers['content-type'] || '');
 
     if (url === '/api/verify-key') {
       if (!auth.own) throw new HttpError(400, 'No personal key supplied');
-      checkQuota(ip, true);
+      checkQuota(who, true);
       await provider(auth, '/models', { method: 'GET' });
       return send(res, 200, { ok: true });
     }
@@ -327,7 +354,7 @@ async function handle(req, res) {
       const file = form.get('file');
       if (!file || typeof file === 'string' || !file.size) throw new HttpError(400, 'No audio file received');
       if (file.type && !/^(audio|video)\/(webm|mp4|mpeg|ogg|wav|x-m4a|m4a|mp3)/.test(file.type)) throw new HttpError(415, 'Unsupported audio format');
-      checkQuota(ip, auth.own);
+      checkQuota(who, auth.own);
       const out = new FormData();
       out.append('file', file, file.name || 'speech.webm');
       out.append('model', CFG.transcribeModel); // fixed on the server; clients cannot choose a model
@@ -339,21 +366,21 @@ async function handle(req, res) {
     if (!ct.startsWith('application/json')) throw new HttpError(415, 'Expected JSON');
     const input = parseJson(await readBody(req, CFG.maxJson));
     if (url === '/api/coach') {
-      const clean = coachInput(input); checkQuota(ip, auth.own);
+      const clean = coachInput(input); checkQuota(who, auth.own);
       const r = await chatJson(auth, COACH_PROMPT, clean);
       return send(res, 200, { ...coachOutput(r.data), usage: r.usage });
     }
     if (url === '/api/topics') {
-      const clean = topicsInput(input); checkQuota(ip, auth.own);
+      const clean = topicsInput(input); checkQuota(who, auth.own);
       const r = await chatJson(auth, TOPICS_PROMPTS[clean.kind], clean, 0.9);
       return send(res, 200, { ...topicsOutput(r.data, clean.kind), usage: r.usage });
     }
     if (url === '/api/rewrite') {
-      const clean = rewriteInput(input); checkQuota(ip, auth.own);
+      const clean = rewriteInput(input); checkQuota(who, auth.own);
       const r = await chatJson(auth, REWRITE_PROMPT, clean, 0.4);
       return send(res, 200, { ...rewriteOutput(r.data), usage: r.usage });
     }
-    const clean = exampleInput(input); checkQuota(ip, auth.own);
+    const clean = exampleInput(input); checkQuota(who, auth.own);
     const r = await chatJson(auth, EXAMPLE_PROMPT, clean);
     const example = clip(r.data.example, 4500);
     if (!example) throw new HttpError(502, 'The AI returned an empty example. Please try again.');
