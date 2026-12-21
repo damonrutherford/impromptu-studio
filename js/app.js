@@ -14,6 +14,7 @@
   $('tagline').textContent = App.config.tagline;
   document.title = App.config.brand;
   $('foot').textContent = `${App.config.brand} ${App.config.version} · ${TOPICS.length} original questions · Impromptu Studio, five drills and Roulette · Offline-first · Optional AI · VR planned.`;
+  $('foot').insertAdjacentHTML('beforeend', ' · <a href="privacy.html">Privacy</a>');
 
   /* ---------- Routing: #/home, #/settings, #/<area>/<tab> ---------- */
   const SECTIONS = ['home', 'area-bar', 'practice', 'library', 'history', 'drill-play', 'drill-library', 'drill-progress', 'preferences'];
