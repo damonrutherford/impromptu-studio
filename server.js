@@ -37,7 +37,7 @@ class HttpError extends Error {
    Resolved at request time (so files added by an update are served without a restart),
    limited to known top-level files and known extensions inside js/, css/ and data/. */
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.md': 'text/markdown; charset=utf-8', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
-const TOP_FILES = { '/': 'index.html', '/index.html': 'index.html', '/README.md': 'README.md', '/VR-ROADMAP.md': 'VR-ROADMAP.md' };
+const TOP_FILES = { '/': 'index.html', '/index.html': 'index.html', '/README.md': 'README.md', '/VR-ROADMAP.md': 'VR-ROADMAP.md', '/privacy.html': 'privacy.html' };
 const STATIC_DIRS = ['js', 'css', 'data'];
 function staticPath(url) {
   if (TOP_FILES[url]) return path.join(ROOT, TOP_FILES[url]);

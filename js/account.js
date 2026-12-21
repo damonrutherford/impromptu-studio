@@ -328,7 +328,8 @@
           ${field('acct-password', tab === 'create' ? 'Password (at least 8 characters)' : 'Password', 'password', `autocomplete="${tab === 'create' ? 'new-password' : 'current-password'}" required minlength="${tab === 'create' ? 8 : 1}"`)}
           <button class="primary" type="submit">${tab === 'create' ? 'Create account' : 'Sign in'}</button>
           ${tab === 'signin' ? '<button type="button" class="link-button" data-view="forgot">Forgot password?</button>' : '<p class="tiny muted">We’ll email you a link to confirm your address.</p>'}
-        </form>`;
+        </form>
+        <p class="tiny muted acct-legal">We only keep what’s needed to sync your progress. <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>`;
     } else if (view === 'forgot') {
       h = `<h2 id="account-title">Reset your password</h2>
         <p class="muted">Enter your email and we’ll send you a link to choose a new password. Open it in this browser.</p>${noticeHTML()}
