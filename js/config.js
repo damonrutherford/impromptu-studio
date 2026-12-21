@@ -19,7 +19,7 @@
     accounts: {
       supabaseUrl: 'https://dihhffkhjogbmfkooddl.supabase.co',
       supabaseAnonKey: 'sb_publishable_x938iObz7sRuX1P_Sn6bIQ_K5SEAaWg', // publishable key: public by design
-      providers: [] // email sign-up for now; becomes ['google', 'azure'] once those are switched on in Supabase
+      providers: ['google'] // add 'azure' once Microsoft is switched on in Supabase, and 'apple' later
     },
     // List prices in USD used ONLY for the usage panel's cost estimate. Update if your provider or model changes.
     prices: { textInputPerM: 0.40, textOutputPerM: 1.60, transcribePerMinute: 0.003 },
